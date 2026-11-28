@@ -12,6 +12,7 @@ from app import auth
 from app.database import PROJECT_DIR
 from app.models import User
 from app.reservations import money, rental_history
+from app.sprint3_placeholders import apply_cancel_policy
 
 router = APIRouter()
 templates = Jinja2Templates(directory=PROJECT_DIR / "app" / "templates")
@@ -126,8 +127,9 @@ def account(request: Request):
         return RedirectResponse("/login?expired=1", status_code=303)
     if user.role in {"staff", "manager"}:
         return RedirectResponse("/staff", status_code=303)
-    return page(request, "account.html", user=user,
-                history=rental_history(request.app.state.database_path, user.id), format_money=money)
+    history = {group: [apply_cancel_policy(item, item) for item in items]
+               for group, items in rental_history(request.app.state.database_path, user.id).items()}
+    return page(request, "account.html", user=user, history=history, format_money=money)
 
 
 @router.get("/staff", include_in_schema=False)

@@ -165,3 +165,22 @@ h3 { margin: 1rem 0 .5rem; font-size: 1.1rem; }
   .data-table .num, .table-action { text-align: left; }
   .table-action { padding-top: .5rem; }
 }
+
+/* ---- Sprint 3: report tabs, top-5 toggle, export ---- */
+.report-tabs { display: flex; flex-wrap: wrap; gap: .25rem; margin: 0 0 1.5rem; border-bottom: 1px solid var(--line); }
+.report-tabs a { padding: .6rem 1rem; color: var(--muted); text-decoration: none; border-bottom: 3px solid transparent; margin-bottom: -1px; font-weight: 600; font-size: .95rem; }
+.report-tabs a:hover { color: var(--ink); }
+.report-tabs a[aria-current="page"] { color: var(--accent); border-bottom-color: var(--accent); }
+.report-toolbar { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .75rem; margin-bottom: .75rem; }
+.segmented { display: inline-flex; border: 1px solid #b8c6bc; border-radius: .5rem; overflow: hidden; background: white; }
+.segmented a { padding: .45rem .9rem; color: var(--ink); text-decoration: none; font-size: .9rem; }
+.segmented a + a { border-left: 1px solid #b8c6bc; }
+.segmented a[aria-current="true"] { background: var(--accent); color: white; font-weight: 600; }
+.data-table .rank { color: var(--muted); width: 3.5rem; }
+.data-table tfoot th, .data-table tfoot td { font-weight: 650; border-top: 2px solid var(--line); border-bottom: 0; background: #fbfcf9; }
+.row-empty th, .row-empty td { color: var(--muted); }
+.message[role="note"] { margin-top: 1rem; }
+@media (max-width: 700px) {
+  .data-table tfoot { display: block; }
+  .data-table tfoot td:empty { display: none; }
+}

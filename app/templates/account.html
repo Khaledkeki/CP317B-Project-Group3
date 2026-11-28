@@ -13,11 +13,13 @@
     <div><dt>Return</dt><dd>{{ booking.return_time | replace('T', ' ') }}</dd></div>
     <div><dt>Total</dt><dd>${{ format_money(booking.total_cents) }}</dd></div>
   </dl>
+  {% if booking.can_cancel %}<p class="field-hint">Free cancellation until {{ booking.cancel_deadline | replace('T', ' ') }}</p>{% endif %}
   {% if booking.returned_at %}<p class="field-hint">Returned {{ booking.returned_at | replace('T', ' ') }}</p>{% endif %}
   <div class="booking-actions">
     <span class="booking-ref">Ref {{ booking.reference }}</span>
     <a href="/reservations/{{ booking.reference }}" aria-label="View details for {{ booking.vehicle_name }}, reference {{ booking.reference }}">View details</a>
-    {% if booking.can_cancel %}<a class="danger-link" href="/reservations/{{ booking.reference }}/cancel" aria-label="Cancel reservation {{ booking.reference }}">Cancel</a>{% endif %}
+    {% if booking.can_cancel %}<a class="danger-link" href="/reservations/{{ booking.reference }}/cancel" aria-label="Cancel reservation {{ booking.reference }}">Cancel</a>
+    {% elif booking.cancel_closed %}<span class="field-hint">Cancellation closed (within 24 hours of pickup)</span>{% endif %}
   </div>
 </article>
 {% endmacro %}

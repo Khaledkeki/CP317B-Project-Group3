@@ -1,10 +1,10 @@
 # Car Rental System
 
-CP317B - Group 03. Sprint 2 prototype.
+CP317B - Group 03. Sprint 3 system.
 
 ## Current status
 
-The prototype provides customer registration and sign-in, staff fleet management, vehicle search, reservations, customer rental history, online cancellation, staff daily rental monitoring with recorded returns, and a manager utilization report. Search excludes confirmed bookings that overlap the requested dates. Customers can review estimated costs, confirm a booking, cancel a future booking, and find every rental in their account. Staff can record a vehicle's return, which persists across restarts. All eight Sprint 1 and Sprint 2 stories are implemented and technically tested; Product Owner acceptance is pending.
+The prototype provides customer registration and sign-in, staff fleet management, vehicle search, reservations, customer rental history, online cancellation, staff daily rental monitoring with recorded returns, a manager utilization report with top-5 ranking and CSV export, and a manager revenue summary. Search excludes confirmed bookings that overlap the requested dates. Customers can review estimated costs, confirm a booking, cancel a future booking, and find every rental in their account. Online cancellation closes 24 hours before pickup. Staff can record a vehicle's return, which persists across restarts. All nine backlog stories (Sprints 1-3) are implemented and technically tested; Product Owner acceptance is pending.
 
 ## Stack
 
@@ -94,12 +94,13 @@ Search and booking use local server time; timezone conversion and daylight-savin
 ## Try rental history and cancellation
 
 - Sign in as a customer and open **My rentals** at [http://127.0.0.1:8000/account](http://127.0.0.1:8000/account). Bookings are grouped into current, upcoming, past, and cancelled, and completed rentals show when they were returned.
-- Choose **Cancel** on an upcoming booking, review it, and confirm. The car's dates are released immediately and the booking moves to the cancelled group. A rental that has already started cannot be cancelled online.
+- Choose **Cancel** on an upcoming booking, review it, and confirm. The car's dates are released immediately and the booking moves to the cancelled group. Online cancellation closes 24 hours before pickup; each upcoming booking shows its deadline, and bookings inside the window show that cancellation is closed.
 
-## Try daily rentals and the utilization report
+## Try daily rentals and the manager reports
 
 - Sign in as staff and open **Daily rentals**, or visit [http://127.0.0.1:8000/staff/daily](http://127.0.0.1:8000/staff/daily). Pick a branch and date to see pickups, cars on rent, returns due, and returns already recorded. Choose **Record return** when a car comes back.
-- Sign in as a manager and open **Utilization report**, or visit [http://127.0.0.1:8000/manager/reports/utilization](http://127.0.0.1:8000/manager/reports/utilization). Confirmed bookings are ranked by rental count for a branch and period, grouped by model, vehicle type, or category. Reports never show customer details.
+- Sign in as a manager and open **Utilization report**, or visit [http://127.0.0.1:8000/manager/reports/utilization](http://127.0.0.1:8000/manager/reports/utilization). Confirmed bookings are ranked by rental count for a branch and period, grouped by model, vehicle type, or category. The page opens on the top 5; choose **All** for the full ranking or **Export CSV** to download it.
+- Choose the **Revenue summary** tab, or visit [http://127.0.0.1:8000/manager/reports/revenue](http://127.0.0.1:8000/manager/reports/revenue). Pick a branch, period, and daily or monthly totals to see revenue and booking counts. Cancelled bookings are excluded. Reports never show customer details.
 
 ## Load optional demo data
 
@@ -109,7 +110,7 @@ Every Sprint 2 page needs bookings to show anything useful. From the repository 
 .\.venv\Scripts\python.exe -m app.dev_seed
 ```
 
-On macOS/Linux use `.venv/bin/python` instead. This adds fictitious accounts, eight vehicles, and thirteen bookings to your local database. Sign in with `demo_customer`, `demo_customer2`, `demo_staff`, or `demo_manager`; the password is `demo-pass-123`.
+On macOS/Linux use `.venv/bin/python` instead. This adds fictitious accounts, eight vehicles, and fourteen bookings to your local database. Sign in with `demo_customer`, `demo_customer2`, `demo_staff`, or `demo_manager`; the password is `demo-pass-123`.
 
 The command refuses to run twice and never touches a database that already has the demo fleet. It is local demo data only: do not run it against a shared or real database.
 
@@ -121,7 +122,7 @@ From a separate terminal in the repository root:
 .\.venv\Scripts\python.exe -m app.create_staff
 ```
 
-The command prompts for details and a password without echoing the password. It creates one local prototype account only if that role does not already exist. Pass `--role manager` to provision a manager account, which is required to open the utilization report. Staff sign-in uses the same `/login` page and redirects to `/staff`. Account creation is a local administrative action, never a public registration option.
+The command prompts for details and a password without echoing the password. It creates one local prototype account only if that role does not already exist. Pass `--role manager` to provision a manager account, which is required to open the manager reports. Staff sign-in uses the same `/login` page and redirects to `/staff`. Account creation is a local administrative action, never a public registration option.
 
 An initial staff account was provisioned on this development machine. Its generated credentials are in the ignored local file `data/staff-credentials.txt`. Each teammate's database is separate: use the command above on another machine. Do not commit or share the local credentials file publicly.
 
@@ -134,7 +135,7 @@ An initial staff account was provisioned on this development machine. Its genera
 .\.venv\Scripts\python.exe -m unittest discover -s tests -v
 ```
 
-On macOS/Linux, use `.venv/bin/python` instead. Tests use temporary databases and do not modify your local data. The suite has 15 authentication, 17 fleet, 9 search, 12 reservation, 11 Sprint 2 page, and 26 Sprint 2 backend checks (90 total). See the files in `docs/` for technical verification and pending Product Owner review.
+On macOS/Linux, use `.venv/bin/python` instead. Tests use temporary databases and do not modify your local data. The suite has 15 authentication, 17 fleet, 9 search, 12 reservation, 11 Sprint 2 page, 26 Sprint 2 backend, and 9 Sprint 3 page checks (99 total). See the files in `docs/` for technical verification and pending Product Owner review.
 
 If port 8000 is occupied, use `--port 8001` and open the equivalent URLs on port 8001.
 
@@ -154,7 +155,9 @@ app/
   reservations.py        # Pricing, booking transaction, cancellation, returns, and history
   reservation_routes.py  # Review, confirmation, receipt, and cancellation pages
   reports.py             # Daily rental monitoring and utilization report queries
-  sprint2_routes.py      # Sprint 2 pages for history, cancellation, daily, and reports
+  sprint2_routes.py      # Sprint 2 pages for history, cancellation, daily, and utilization (top 5, CSV)
+  sprint3_routes.py      # Revenue summary page
+  sprint3_placeholders.py # Revenue, CSV, and 24-hour cancellation helpers (backend to consolidate)
   database.py            # SQLite connections, schema, and column migration
   models.py              # Public user and vehicle models
   dev_seed.py            # Optional local demo data for every Sprint 2 page
@@ -191,6 +194,17 @@ Source: the team's Milestone 2 product backlog. Further feature work requires re
 | REP-01 | Vehicle utilization report | 5 | Implemented; Product Owner review pending |
 
 Cancelled bookings release their dates and are excluded from reports. Returns are stored in SQLite, so they survive a restart.
+
+## Sprint 3 scope
+
+| Story | Feature | Points | Status |
+| --- | --- | ---: | --- |
+| ADMIN-02 | Recorded returns persisted in SQLite (Sprint 2 carry-over) | 3 | Implemented; Product Owner review pending |
+| REP-01 | Top-5 ranking and CSV export | 5 | Implemented; PDF export carried over to final delivery |
+| REP-02 | Revenue summary (daily and monthly, by branch) | 3 | Implemented; Product Owner review pending |
+| UI-04 | 24-hour cancellation cutoff | 2 | Implemented; email notification carried over to final delivery |
+
+Carried over to final delivery: payment tokenization and receipts (UI-02/UI-03, pending a Product Owner scope decision), cancellation emails (UI-04), PDF report export (REP-01), and automatic vehicle status changes at pickup and return.
 
 ## Team
 

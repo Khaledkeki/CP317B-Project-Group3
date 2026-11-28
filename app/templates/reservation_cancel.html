@@ -12,7 +12,8 @@
   {% endif %}
   {% if errors.get('form') %}<p class="message error" role="alert">{{ errors.form }}</p>
   {% elif not info.can_cancel %}<p class="message error" role="alert">
-    {% if info.phase == 'cancelled' %}This reservation is already cancelled.
+    {% if info.cancel_closed %}Online cancellation closes 24 hours before pickup. The deadline for this booking was {{ info.cancel_deadline | replace('T', ' ') }}. Please contact the {{ booking.branch }} branch if your plans have changed.
+    {% elif info.phase == 'cancelled' %}This reservation is already cancelled.
     {% elif info.phase == 'current' %}This rental has already started, so it can no longer be cancelled online.
     {% else %}This rental has already ended.{% endif %}</p>{% endif %}
   <dl class="account-details">
@@ -21,6 +22,7 @@
     <dt>Estimated total</dt><dd>${{ format_money(booking.total_cents) }}</dd><dt>Status</dt><dd>{{ booking.status | capitalize }}</dd>
   </dl>
   {% if info.can_cancel %}
+  <p class="message" role="note">You can cancel online until <strong>{{ info.cancel_deadline | replace('T', ' ') }}</strong>, 24 hours before pickup.</p>
   <p class="field-hint">No payment was collected for this booking, so there is nothing to refund.</p>
   <form class="vehicle-actions" method="post" action="/reservations/{{ booking.reference }}/cancel">
     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
