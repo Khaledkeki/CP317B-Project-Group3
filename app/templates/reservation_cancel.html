@@ -23,7 +23,7 @@
   </dl>
   {% if info.can_cancel %}
   <p class="message" role="note">You can cancel online until <strong>{{ info.cancel_deadline | replace('T', ' ') }}</strong>, 24 hours before pickup.</p>
-  <p class="field-hint">No payment was collected for this booking, so there is nothing to refund.</p>
+  <p class="field-hint">Your payment is refunded to your card in full, and we&rsquo;ll email you a cancellation confirmation.</p>
   <form class="vehicle-actions" method="post" action="/reservations/{{ booking.reference }}/cancel">
     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
     <button class="button danger" type="submit">Cancel reservation</button>

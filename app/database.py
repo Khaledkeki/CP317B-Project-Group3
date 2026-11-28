@@ -80,10 +80,36 @@ def initialize_database(database_path: Path = DATABASE_PATH) -> None:
                 ON reservations(user_id, pickup);
             CREATE INDEX IF NOT EXISTS reservations_daily
                 ON reservations(branch, pickup);
+            CREATE TABLE IF NOT EXISTS payments (
+                id INTEGER PRIMARY KEY,
+                reservation_id INTEGER NOT NULL UNIQUE REFERENCES reservations(id),
+                token TEXT NOT NULL UNIQUE,
+                card_brand TEXT NOT NULL,
+                card_last4 TEXT NOT NULL CHECK (length(card_last4) = 4),
+                exp_month INTEGER NOT NULL CHECK (exp_month BETWEEN 1 AND 12),
+                exp_year INTEGER NOT NULL,
+                cardholder TEXT NOT NULL,
+                amount_cents INTEGER NOT NULL CHECK (amount_cents > 0),
+                status TEXT NOT NULL DEFAULT 'captured' CHECK (status IN ('captured', 'refunded')),
+                created_at TEXT NOT NULL,
+                refunded_at TEXT
+            );
+            CREATE TABLE IF NOT EXISTS emails (
+                id INTEGER PRIMARY KEY,
+                user_id INTEGER NOT NULL REFERENCES users(id),
+                reservation_id INTEGER REFERENCES reservations(id),
+                to_address TEXT NOT NULL,
+                kind TEXT NOT NULL,
+                subject TEXT NOT NULL,
+                body TEXT NOT NULL,
+                created_at TEXT NOT NULL
+            );
+            CREATE INDEX IF NOT EXISTS emails_recent ON emails(created_at);
         """)
         # Serialize the check-and-alter so two workers starting on an older
         # database cannot both try to add the same column.
         connection.execute("BEGIN IMMEDIATE")
         columns = {row["name"] for row in connection.execute("PRAGMA table_info(reservations)")}
-        if "returned_at" not in columns:
-            connection.execute("ALTER TABLE reservations ADD COLUMN returned_at TEXT")
+        for column in ("returned_at", "picked_up_at"):
+            if column not in columns:
+                connection.execute(f"ALTER TABLE reservations ADD COLUMN {column} TEXT")

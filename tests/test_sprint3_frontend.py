@@ -1,7 +1,7 @@
 """Sprint 3 page checks: utilization top 5 and CSV export (REP-01), revenue
 summary (REP-02), and the 24-hour cancellation rule (UI-04).
 
-These test the pages against the placeholder layer (app.sprint3_placeholders).
+Data comes from app.reports and app.reservations.
 """
 
 import csv

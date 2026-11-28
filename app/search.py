@@ -9,6 +9,14 @@ from app.database import get_connection
 from app.fleet import CHOICES
 from app.models import Vehicle
 
+# Bookable: active and either available, or out on a rental this system recorded at pickup
+# (it comes back at that booking's return time, which the overlap check already covers).
+# A car marked rented or under repair by hand, with no recorded pickup, is not bookable.
+BOOKABLE_VEHICLE = ("retired_at IS NULL AND (status = 'available' OR (status = 'rented' AND EXISTS ("
+                    "SELECT 1 FROM reservations active WHERE active.vehicle_id = vehicles.id "
+                    "AND active.status = 'confirmed' AND active.picked_up_at IS NOT NULL "
+                    "AND active.returned_at IS NULL)))")
+
 FILTERS = ("branch", "pickup", "return_time", "vehicle_type", "category", "max_price", "seats", "transmission", "fuel_type")
 
 
@@ -54,7 +62,7 @@ def search_vehicles(database: Path, values: dict[str, str]) -> tuple[list[Vehicl
     if errors:
         return [], errors
 
-    clauses = ["retired_at IS NULL", "status = 'available'", "branch = ?",
+    clauses = [BOOKABLE_VEHICLE, "branch = ?",
                "NOT EXISTS (SELECT 1 FROM reservations r WHERE r.vehicle_id = vehicles.id "
                "AND r.status = 'confirmed' AND r.pickup < ? AND r.return_time > ?)"]
     args: list = [branch, values["return_time"], values["pickup"]]

@@ -11,7 +11,7 @@
     <dt>Daily rate</dt><dd>${{ quote.rate }}</dd><dt>Charged days</dt><dd>{{ quote.days }}</dd>
     <dt>Estimated total</dt><dd><strong>${{ quote.total }}</strong></dd>
   </dl>
-  <p class="field-hint">Each started 24-hour period counts as one day. Times use the server&rsquo;s local time. No payment is collected in this prototype.</p>
+  <p class="field-hint">Each started 24-hour period counts as one day. Times use the server&rsquo;s local time. Free cancellation until 24 hours before pickup, refunded in full.</p>
   {% if not user %}
     <p>Sign in to confirm this reservation.</p><a class="button" href="/login?next={{ review_url | urlencode }}">Sign in to continue</a>
   {% elif user.role != 'customer' %}
@@ -22,7 +22,28 @@
     <input type="hidden" name="branch" value="{{ quote.branch }}"><input type="hidden" name="pickup" value="{{ quote.pickup }}">
     <input type="hidden" name="return_time" value="{{ quote.return_time }}"><input type="hidden" name="version" value="{{ quote.version }}">
     <input type="hidden" name="request_key" value="{{ request_key }}"><input type="hidden" name="search_params" value="{{ search_query }}">
-    <button class="button" type="submit">Confirm reservation</button><a href="/search?{{ search_query }}">Back to results</a>
+    <fieldset class="payment-panel">
+      <legend>Payment</legend>
+      {% if errors %}<p class="message error" role="alert">Your payment couldn&rsquo;t be processed. Check the highlighted fields and try again.</p>{% endif %}
+      <p class="field-hint">You&rsquo;ll be charged <strong>${{ quote.total }}</strong> when you confirm. Your card number is used once to create a secure token and is never stored. <span class="test-card">Demo card: {{ test_card }}, any future expiry, any 3-digit code.</span></p>
+      <div class="payment-grid">
+        {% macro card_field(name, label, autocomplete, inputmode='text', placeholder='', maxlength='', wide=false) %}
+        <div class="form-field{% if wide %} wide{% endif %}">
+          <label for="{{ name }}">{{ label }}</label>
+          <input id="{{ name }}" name="{{ name }}" type="text" required autocomplete="{{ autocomplete }}" inputmode="{{ inputmode }}"
+            {% if placeholder %}placeholder="{{ placeholder }}"{% endif %} {% if maxlength %}maxlength="{{ maxlength }}"{% endif %}
+            {% if name in ('cardholder', 'expiry') %}value="{{ values.get(name, '') }}"{% endif %}
+            {% if errors.get(name) %}aria-invalid="true" aria-describedby="{{ name }}-error"{% endif %}>
+          {% if errors.get(name) %}<p class="field-error" id="{{ name }}-error">{{ errors[name] }}</p>{% endif %}
+        </div>
+        {% endmacro %}
+        {{ card_field('cardholder', 'Name on card', 'cc-name', maxlength='100', wide=true) }}
+        {{ card_field('card_number', 'Card number', 'cc-number', inputmode='numeric', placeholder='1234 5678 9012 3456', maxlength='23', wide=true) }}
+        {{ card_field('expiry', 'Expiry (MM/YY)', 'cc-exp', inputmode='numeric', placeholder='MM/YY', maxlength='7') }}
+        {{ card_field('cvc', 'Security code', 'cc-csc', inputmode='numeric', placeholder='123', maxlength='4') }}
+      </div>
+    </fieldset>
+    <button class="button" type="submit">Pay ${{ quote.total }} and confirm</button><a href="/search?{{ search_query }}">Back to results</a>
   </form>
   {% endif %}
 </section>

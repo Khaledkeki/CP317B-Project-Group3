@@ -17,12 +17,15 @@
           <td data-label="Pickup">{{ item.pickup | replace('T', ' ') }}</td>
           <td data-label="Return">{% if item.returned_at %}Returned {{ item.returned_at | replace('T', ' ') }}{% else %}{{ item.return_time | replace('T', ' ') }}{% endif %}</td>
           <td class="table-action">{% if show_return %}
-            <form method="post" action="/staff/daily/return">
+            {% set pickup_due = key == 'pickups' and not item.picked_up_at %}
+            {% if item.picked_up_at %}<span class="field-hint">Picked up {{ item.picked_up_at[11:] }}</span>{% endif %}
+            <form method="post" action="/staff/daily/{{ 'pickup' if pickup_due else 'return' }}">
               <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
               <input type="hidden" name="reference" value="{{ item.reference }}">
               <input type="hidden" name="branch" value="{{ branch }}">
               <input type="hidden" name="day" value="{{ day.isoformat() }}">
-              <button class="button secondary small" type="submit" aria-label="Record return for {{ item.vehicle_name }}, reference {{ item.reference }}">Record return</button>
+              {% if pickup_due %}<button class="button small" type="submit" aria-label="Record pickup for {{ item.vehicle_name }}, reference {{ item.reference }}">Record pickup</button>
+              {% else %}<button class="button secondary small" type="submit" aria-label="Record return for {{ item.vehicle_name }}, reference {{ item.reference }}">Record return</button>{% endif %}
             </form>{% endif %}</td>
         </tr>
       {% endfor %}
@@ -40,7 +43,9 @@
   <p class="intro">See what&rsquo;s going out, what&rsquo;s on the road, and what&rsquo;s coming back at your branch.</p>
   {% set returned_ref = request.query_params.get('returned') %}
   {% set return_error = request.query_params.get('error') %}
-  {% if returned_ref %}<p class="message success" role="status">Return recorded for {{ returned_ref }}.</p>{% endif %}
+  {% if returned_ref %}<p class="message success" role="status">Return recorded for {{ returned_ref }}. The vehicle is marked available again.</p>{% endif %}
+  {% set picked_ref = request.query_params.get('picked_up') %}
+  {% if picked_ref %}<p class="message success" role="status">Pickup recorded for {{ picked_ref }}. The vehicle is marked rented until it&rsquo;s returned.</p>{% endif %}
   {% if return_error %}<p class="message error" role="alert">{{ return_error }}</p>{% endif %}
 
   {% if not branches %}

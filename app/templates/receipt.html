@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+{% block title %}Receipt {{ booking.reference }} | Car Rental System{% endblock %}
+{% block content %}
+<section class="account-panel receipt" aria-labelledby="page-title">
+  <a class="back-link no-print" href="/reservations/{{ booking.reference }}">Back to reservation</a>
+  <p class="eyebrow">Receipt</p>
+  <h1 class="page-title" id="page-title">{{ booking.reference }}</h1>
+  {% if payment and payment.status == 'refunded' %}<p class="message" role="status"><strong>Refunded.</strong> ${{ format_money(payment.amount_cents) }} was returned to your {{ payment.card_brand }} ending {{ payment.card_last4 }} on {{ payment.refunded_at | replace('T', ' ') }}.</p>{% endif %}
+  <div class="receipt-card">
+    <div class="receipt-head">
+      <div><strong>Car Rental System</strong><br><span class="field-hint">{{ booking.branch }} branch</span></div>
+      <div class="receipt-meta"><span class="field-hint">Receipt date</span><br>{{ (payment.created_at | replace('T', ' ')) if payment else booking.created_at ~ ' UTC' }}</div>
+    </div>
+    <dl class="receipt-details">
+      <div><dt>Billed to</dt><dd>{{ booking.customer_name }}<br><span class="field-hint">{{ booking.customer_email }}</span></dd></div>
+      <div><dt>Vehicle</dt><dd>{{ booking.vehicle_name }}</dd></div>
+      <div><dt>Pickup</dt><dd>{{ booking.pickup | replace('T', ' ') }}</dd></div>
+      <div><dt>Return</dt><dd>{{ booking.return_time | replace('T', ' ') }}</dd></div>
+    </dl>
+    <table class="receipt-lines">
+      <caption class="visually-hidden">Charges</caption>
+      <thead><tr><th scope="col">Description</th><th scope="col" class="num">Amount</th></tr></thead>
+      <tbody>
+        <tr><td>Rental: {{ booking.charged_days }} day{{ '' if booking.charged_days == 1 else 's' }} &times; ${{ format_money(booking.daily_rate_cents) }}</td><td class="num">${{ format_money(booking.total_cents) }}</td></tr>
+        {% if payment and payment.status == 'refunded' %}<tr><td>Refund</td><td class="num">&minus;${{ format_money(payment.amount_cents) }}</td></tr>{% endif %}
+      </tbody>
+      <tfoot><tr><th scope="row">{{ 'Total after refund' if payment and payment.status == 'refunded' else 'Total paid' if payment else 'Total due' }}</th>
+        <td class="num">${{ '0.00' if payment and payment.status == 'refunded' else format_money(booking.total_cents) }}</td></tr></tfoot>
+    </table>
+    <dl class="receipt-details">
+      {% if payment %}
+      <div><dt>Payment method</dt><dd>{{ payment.card_brand }} ending {{ payment.card_last4 }} (expires {{ '%02d' | format(payment.exp_month) }}/{{ payment.exp_year % 100 }})</dd></div>
+      <div><dt>Paid</dt><dd>{{ payment.created_at | replace('T', ' ') }}</dd></div>
+      <div><dt>Payment status</dt><dd>{{ 'Refunded' if payment.status == 'refunded' else 'Paid' }}</dd></div>
+      {% else %}
+      <div><dt>Payment</dt><dd>No online payment on file for this booking.</dd></div>
+      {% endif %}
+      <div><dt>Booking status</dt><dd>{{ booking.status | capitalize }}</dd></div>
+    </dl>
+  </div>
+  <div class="vehicle-actions no-print">
+    <button class="button" type="button" onclick="window.print()">Print receipt</button>
+    <a href="/account">My rentals</a>
+  </div>
+</section>
+{% endblock %}

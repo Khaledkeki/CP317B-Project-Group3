@@ -52,7 +52,7 @@
       <a href="{{ top_url }}" {% if view == 'top' %}aria-current="true"{% endif %}>Top {{ top_count }}</a>
       <a href="{{ all_url }}" {% if view == 'all' %}aria-current="true"{% endif %}>All ({{ all_count }})</a>
     </nav>
-    <a class="button secondary" href="{{ csv_url }}" download>Export CSV</a>
+    <div class="export-actions"><a class="button secondary" href="{{ csv_url }}" download>Export CSV</a><a class="button secondary" href="{{ pdf_url }}" download>Export PDF</a></div>
   </div>
   {% if view == 'top' and all_count > top_count %}<p class="field-hint">Showing the top {{ top_count }} of {{ all_count }}. Totals above include all {{ all_count }}.</p>{% endif %}
   <div class="table-wrap">

@@ -184,3 +184,34 @@ h3 { margin: 1rem 0 .5rem; font-size: 1.1rem; }
   .data-table tfoot { display: block; }
   .data-table tfoot td:empty { display: none; }
 }
+
+/* ---- Final delivery: payment, receipt, exports, email outbox ---- */
+.payment-panel { border: 1px solid var(--line); border-radius: .9rem; background: white; padding: 1.25rem 1.5rem 1.5rem; margin: 1.5rem 0 0; min-width: 0; flex-basis: 100%; }
+.payment-panel legend { font-weight: 650; padding: 0 .4rem; }
+.payment-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; }
+.payment-grid .wide { grid-column: 1 / -1; }
+.test-card { display: block; margin-top: .3rem; font-family: ui-monospace, Consolas, monospace; font-size: .8rem; }
+.export-actions { display: flex; flex-wrap: wrap; gap: .5rem; }
+.receipt-card { padding: 1.5rem; border: 1px solid var(--line); border-radius: .9rem; background: white; overflow-wrap: anywhere; }
+.receipt-head { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 1rem; padding-bottom: 1rem; border-bottom: 1px solid var(--line); }
+.receipt-meta { text-align: right; font-size: .9rem; }
+.receipt-details { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .75rem 1.5rem; margin: 1.25rem 0; }
+.receipt-details dt { color: var(--muted); font-size: .8rem; }
+.receipt-details dd { margin: 0; }
+.receipt-lines { width: 100%; border-collapse: collapse; margin: 1rem 0; }
+.receipt-lines th, .receipt-lines td { padding: .6rem 0; text-align: left; border-bottom: 1px solid var(--line); }
+.receipt-lines thead th { color: var(--muted); font-size: .8rem; font-weight: 600; }
+.receipt-lines .num { text-align: right; font-variant-numeric: tabular-nums; }
+.receipt-lines tfoot th, .receipt-lines tfoot td { font-weight: 700; font-size: 1.1rem; border-bottom: 0; }
+.email-body { white-space: pre-wrap; font: inherit; padding: 1.5rem; border: 1px solid var(--line); border-radius: .75rem; background: white; margin-top: 1rem; overflow-wrap: anywhere; }
+.table-action .field-hint { display: block; margin: 0 0 .35rem; }
+@media (max-width: 700px) {
+  .payment-grid, .receipt-details { grid-template-columns: 1fr; }
+  .receipt-meta { text-align: left; }
+}
+@media print {
+  .site-header, .site-footer, .no-print, .skip-link { display: none !important; }
+  body { background: white; }
+  .account-panel { margin: 0; max-width: none; }
+  .receipt-card { border: 0; padding: 0; }
+}

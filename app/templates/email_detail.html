@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block title %}{{ email.subject }} | Car Rental System{% endblock %}
+{% block content %}
+<section class="account-panel" aria-labelledby="page-title">
+  <a class="back-link" href="/staff/emails">Back to email outbox</a>
+  <p class="eyebrow">{{ kinds.get(email.kind, email.kind) }}</p>
+  <h1 class="page-title" id="page-title">{{ email.subject }}</h1>
+  <dl class="account-details">
+    <dt>To</dt><dd>{{ email.to_address }}</dd>
+    <dt>Sent</dt><dd>{{ email.created_at | replace('T', ' ') }}</dd>
+    {% if email.reference %}<dt>Reservation</dt><dd>{{ email.reference }}</dd>{% endif %}
+  </dl>
+  <pre class="email-body">{{ email.body }}</pre>
+</section>
+{% endblock %}
