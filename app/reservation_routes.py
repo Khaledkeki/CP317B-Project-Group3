@@ -10,6 +10,7 @@ from app.accounts import optional_user, page, verify_csrf
 from app.reservations import (ReservationError, booking_phase, create_reservation, get_quote,
                               get_reservation, money)
 from app.search import FILTERS
+from app.sprint3_placeholders import apply_cancel_policy
 
 router = APIRouter(prefix="/reservations")
 
@@ -58,4 +59,4 @@ def confirmation(request: Request, reference: str = Path(max_length=30)):
     booking = get_reservation(request.app.state.database_path, user.id, reference)
     if booking is None:
         raise HTTPException(status_code=404, detail="Reservation not found.")
-    return page(request, "reservation_confirmation.html", booking=booking, info=booking_phase(booking), format_money=money)
+    return page(request, "reservation_confirmation.html", booking=booking, info=apply_cancel_policy(booking_phase(booking), booking), format_money=money)

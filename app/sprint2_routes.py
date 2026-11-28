@@ -8,12 +8,13 @@ from datetime import date, timedelta
 from urllib.parse import urlencode
 
 from fastapi import APIRouter, Depends, Form, HTTPException, Path, Request
-from fastapi.responses import RedirectResponse
+from fastapi.responses import RedirectResponse, Response
 
 from app import reports
 from app.accounts import optional_user, page, require_staff, require_user, verify_csrf
 from app.fleet import CHOICES, list_branches
 from app.models import User
+from app.sprint3_placeholders import apply_cancel_policy, utilization_csv
 from app.reservations import (CancellationError, ReturnError, booking_phase, cancel_reservation,
                               get_reservation, money, record_return)
 
@@ -43,7 +44,7 @@ def cancel_review(request: Request, reference: str = Path(max_length=30)):
     booking, redirect = _customer_booking(request, reference)
     if redirect:
         return redirect
-    return page(request, "reservation_cancel.html", booking=booking, info=booking_phase(booking),
+    return page(request, "reservation_cancel.html", booking=booking, info=apply_cancel_policy(booking_phase(booking), booking),
                 format_money=money)
 
 
@@ -53,10 +54,14 @@ def cancel_submit(request: Request, reference: str = Path(max_length=30), csrf_t
     booking, redirect = _customer_booking(request, reference)
     if redirect:
         return redirect
+    info = apply_cancel_policy(booking_phase(booking), booking)
+    if info["cancel_closed"]:  # BACKEND: move this check into cancel_reservation
+        return page(request, "reservation_cancel.html", booking=booking, info=info, format_money=money,
+                    errors={"form": "Online cancellation closes 24 hours before pickup."}, status_code=409)
     try:
         cancel_reservation(request.app.state.database_path, booking["user_id"], reference)
     except CancellationError as error:
-        return page(request, "reservation_cancel.html", booking=booking, info=booking_phase(booking),
+        return page(request, "reservation_cancel.html", booking=booking, info=apply_cancel_policy(booking_phase(booking), booking),
                     format_money=money, errors={"form": str(error)}, status_code=409)
     return RedirectResponse(f"/account?cancelled={reference}#cancelled", status_code=303)
 
@@ -105,9 +110,8 @@ def daily_return(request: Request, reference: str = Form("", max_length=30), bra
 
 # ---- REP-01: vehicle utilization and customer preferences ---------------------------
 
-@router.get("/manager/reports/utilization", include_in_schema=False, dependencies=[Depends(require_manager)])
-def utilization(request: Request, branch: str = "", start: str = "", end: str = "", group_by: str = "model"):
-    database = request.app.state.database_path
+def report_filters(request: Request, branch: str, start: str, end: str):
+    """Shared validation for the manager report filters (branch, start, end)."""
     default_start, default_end = reports.default_report_period()
     errors = {}
     try:
@@ -122,21 +126,54 @@ def utilization(request: Request, branch: str = "", start: str = "", end: str = 
         errors["end"] = "End date must be on or after the start date."
     elif not errors and (end_day - start_day).days > 366:
         errors["end"] = "Choose a period of one year or less."
+    branches = list_branches(request.app.state.database_path)
+    if branch and branch.casefold() not in {option.casefold() for option in branches}:
+        errors["branch"] = "Choose a branch from the list."
+    return start_day, end_day, branches, errors
+
+
+TOP_COUNT = 5
+
+
+def _utilization_data(request: Request, branch: str, start: str, end: str, group_by: str):
+    start_day, end_day, branches, errors = report_filters(request, branch, start, end)
     if group_by not in reports.REPORT_GROUPS:
         errors["group_by"] = "Choose how to group the report."
         group_by = "model"
-    branches = list_branches(database)
-    if branch and branch.casefold() not in {option.casefold() for option in branches}:
-        errors["branch"] = "Choose a branch from the list."
-    rows = [] if errors else reports.utilization_report(database, branch, start_day, end_day, group_by)
+    rows = [] if errors else reports.utilization_report(request.app.state.database_path, branch,
+                                                        start_day, end_day, group_by)
     labels = CHOICES.get(group_by, {})
     total = sum(row["rentals"] for row in rows)
     for row in rows:
         row["display"] = labels.get(row["label"], row["label"])
         row["share"] = round(row["rentals"] * 100 / total) if total else 0
+    return start_day, end_day, branches, group_by, rows, total, errors
+
+
+@router.get("/manager/reports/utilization", include_in_schema=False, dependencies=[Depends(require_manager)])
+def utilization(request: Request, branch: str = "", start: str = "", end: str = "", group_by: str = "model",
+                view: str = "top"):
+    start_day, end_day, branches, group_by, rows, total, errors = _utilization_data(request, branch, start, end, group_by)
+    view = "all" if view == "all" else "top"
+    shown = rows if view == "all" else rows[:TOP_COUNT]
+    query = {"branch": branch, "start": start or start_day.isoformat(), "end": end or end_day.isoformat(),
+             "group_by": group_by}
     return page(request, "utilization_report.html", branches=branches, branch=branch,
-                start=start or start_day.isoformat(), end=end or end_day.isoformat(), group_by=group_by,
-                groups=reports.REPORT_GROUPS, rows=rows, total=total,
-                total_days=sum(row["rental_days"] for row in rows),
+                start=query["start"], end=query["end"], group_by=group_by,
+                groups=reports.REPORT_GROUPS, rows=shown, all_count=len(rows), view=view, top_count=TOP_COUNT,
+                total=total, total_days=sum(row["rental_days"] for row in rows),
                 max_rentals=max((row["rentals"] for row in rows), default=0),
+                top_url="?" + urlencode({**query, "view": "top"}), all_url="?" + urlencode({**query, "view": "all"}),
+                csv_url="/manager/reports/utilization.csv?" + urlencode(query),
                 errors=errors, status_code=400 if errors else 200)
+
+
+@router.get("/manager/reports/utilization.csv", include_in_schema=False, dependencies=[Depends(require_manager)])
+def utilization_export(request: Request, branch: str = "", start: str = "", end: str = "", group_by: str = "model"):
+    start_day, end_day, _, group_by, rows, _, errors = _utilization_data(request, branch, start, end, group_by)
+    if errors:
+        raise HTTPException(status_code=400, detail=" ".join(errors.values()))
+    text = utilization_csv(rows, reports.REPORT_GROUPS[group_by], branch, start_day.isoformat(), end_day.isoformat())
+    filename = f"vehicle-utilization-{start_day.isoformat()}-to-{end_day.isoformat()}.csv"
+    return Response(text, media_type="text/csv; charset=utf-8",
+                    headers={"Content-Disposition": f'attachment; filename="{filename}"'})

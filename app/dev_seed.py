@@ -34,6 +34,7 @@ BOOKINGS = [
     ("demo_customer", "DEMO-04", 24 * 6, 72, "confirmed"),     # upcoming (cancellable)
     ("demo_customer", "DEMO-05", 24 * 14, 48, "confirmed"),    # upcoming
     ("demo_customer", "DEMO-06", 24 * 3, 24, "cancelled"),     # cancelled
+    ("demo_customer", "DEMO-08", 10, 48, "confirmed"),         # upcoming, inside 24h cancel cutoff
     ("demo_customer2", "DEMO-01", 3, 48, "confirmed"),         # pickup today
     ("demo_customer2", "DEMO-03", -48, None, "confirmed"),     # return due today
     ("demo_customer2", "DEMO-01", -24 * 25, 48, "confirmed"),

@@ -6,6 +6,7 @@
   <p class="eyebrow">Manager reports</p>
   <h1 class="page-title" id="page-title">Vehicle utilization</h1>
   <p class="intro">See which vehicles and categories customers rent most, to guide fleet planning.</p>
+  {% with active = 'utilization' %}{% include "report_tabs.html" %}{% endwith %}
 
   <form class="fleet-filters" method="get" action="/manager/reports/utilization">
     <div class="form-field">
@@ -46,13 +47,22 @@
     <li class="stat-tile"><span class="stat-value">{{ total_days }}</span><span class="stat-label">Rental days</span></li>
     <li class="stat-tile"><span class="stat-value stat-text">{{ rows[0].display }}</span><span class="stat-label">Most rented</span></li>
   </ul>
+  <div class="report-toolbar">
+    <nav class="segmented" aria-label="Rows to show">
+      <a href="{{ top_url }}" {% if view == 'top' %}aria-current="true"{% endif %}>Top {{ top_count }}</a>
+      <a href="{{ all_url }}" {% if view == 'all' %}aria-current="true"{% endif %}>All ({{ all_count }})</a>
+    </nav>
+    <a class="button secondary" href="{{ csv_url }}" download>Export CSV</a>
+  </div>
+  {% if view == 'top' and all_count > top_count %}<p class="field-hint">Showing the top {{ top_count }} of {{ all_count }}. Totals above include all {{ all_count }}.</p>{% endif %}
   <div class="table-wrap">
     <table class="data-table report-table">
-      <caption class="visually-hidden">Rentals by {{ groups[group_by] | lower }}, most rented first</caption>
-      <thead><tr><th scope="col">{{ groups[group_by] }}</th><th scope="col" class="num">Rentals</th><th scope="col" class="num">Rental days</th><th scope="col">Share of rentals</th></tr></thead>
+      <caption class="visually-hidden">{{ "Top " ~ top_count if view == "top" else "All" }} by {{ groups[group_by] | lower }}, most rented first</caption>
+      <thead><tr><th scope="col" class="num">Rank</th><th scope="col">{{ groups[group_by] }}</th><th scope="col" class="num">Rentals</th><th scope="col" class="num">Rental days</th><th scope="col">Share of rentals</th></tr></thead>
       <tbody>
       {% for row in rows %}
         <tr>
+          <td class="num rank" data-label="Rank">{{ loop.index }}</td>
           <th scope="row" data-label="{{ groups[group_by] }}">{{ row.display }}</th>
           <td class="num" data-label="Rentals">{{ row.rentals }}</td>
           <td class="num" data-label="Rental days">{{ row.rental_days }}</td>
