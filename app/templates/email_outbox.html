@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% block title %}Email outbox | Car Rental System{% endblock %}
+{% block content %}
+<section class="fleet-panel" aria-labelledby="page-title">
+  <a class="back-link" href="/staff">Back to staff workspace</a>
+  <p class="eyebrow">Staff workspace</p>
+  <h1 class="page-title" id="page-title">Email outbox</h1>
+  <p class="intro">Every email the system has sent to customers, newest first.</p>
+  <p class="field-hint">This prototype has no mail server, so emails are recorded here instead of being delivered.</p>
+  {% if emails %}
+  <div class="table-wrap">
+    <table class="data-table">
+      <caption class="visually-hidden">Sent emails, newest first</caption>
+      <thead><tr><th scope="col">Sent</th><th scope="col">To</th><th scope="col">Type</th><th scope="col">Subject</th><th scope="col"><span class="visually-hidden">Open</span></th></tr></thead>
+      <tbody>
+      {% for email in emails %}
+        <tr>
+          <td data-label="Sent">{{ email.created_at | replace('T', ' ') }}</td>
+          <td data-label="To">{{ email.to_address }}</td>
+          <td data-label="Type"><span class="phase-badge {{ 'phase-cancelled' if email.kind == 'booking_cancelled' else 'phase-current' }}">{{ kinds.get(email.kind, email.kind) }}</span></td>
+          <td data-label="Subject">{{ email.subject }}</td>
+          <td class="table-action"><a href="/staff/emails/{{ email.id }}" aria-label="Open email: {{ email.subject }}">Open</a></td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <div class="empty-state"><h2>No emails yet</h2><p>Booking confirmations and cancellations will appear here.</p></div>
+  {% endif %}
+</section>
+{% endblock %}

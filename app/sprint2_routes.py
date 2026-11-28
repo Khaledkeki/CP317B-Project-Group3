@@ -14,9 +14,9 @@ from app import reports
 from app.accounts import optional_user, page, require_staff, require_user, verify_csrf
 from app.fleet import CHOICES, list_branches
 from app.models import User
-from app.sprint3_placeholders import apply_cancel_policy, utilization_csv
+from app import notifications
 from app.reservations import (CancellationError, ReturnError, booking_phase, cancel_reservation,
-                              get_reservation, money, record_return)
+                              get_reservation, money, now_minute, record_pickup, record_return)
 
 router = APIRouter()
 
@@ -44,7 +44,7 @@ def cancel_review(request: Request, reference: str = Path(max_length=30)):
     booking, redirect = _customer_booking(request, reference)
     if redirect:
         return redirect
-    return page(request, "reservation_cancel.html", booking=booking, info=apply_cancel_policy(booking_phase(booking), booking),
+    return page(request, "reservation_cancel.html", booking=booking, info=booking_phase(booking),
                 format_money=money)
 
 
@@ -54,14 +54,10 @@ def cancel_submit(request: Request, reference: str = Path(max_length=30), csrf_t
     booking, redirect = _customer_booking(request, reference)
     if redirect:
         return redirect
-    info = apply_cancel_policy(booking_phase(booking), booking)
-    if info["cancel_closed"]:  # BACKEND: move this check into cancel_reservation
-        return page(request, "reservation_cancel.html", booking=booking, info=info, format_money=money,
-                    errors={"form": "Online cancellation closes 24 hours before pickup."}, status_code=409)
     try:
         cancel_reservation(request.app.state.database_path, booking["user_id"], reference)
     except CancellationError as error:
-        return page(request, "reservation_cancel.html", booking=booking, info=apply_cancel_policy(booking_phase(booking), booking),
+        return page(request, "reservation_cancel.html", booking=booking, info=booking_phase(booking),
                     format_money=money, errors={"form": str(error)}, status_code=409)
     return RedirectResponse(f"/account?cancelled={reference}#cancelled", status_code=303)
 
@@ -92,6 +88,34 @@ def daily_rentals(request: Request, branch: str = "", day: str = ""):
                 previous_day=(day_value - timedelta(days=1)).isoformat(),
                 next_day=(day_value + timedelta(days=1)).isoformat(),
                 activity=activity, errors=errors, status_code=400 if errors else 200)
+
+
+@router.post("/staff/daily/pickup", include_in_schema=False, dependencies=[Depends(require_staff)])
+def daily_pickup(request: Request, reference: str = Form("", max_length=30), branch: str = Form(""),
+                 day: str = Form(""), csrf_token: str = Form("")):
+    verify_csrf(request, csrf_token)
+    query = {"branch": branch, "day": day}
+    try:
+        record_pickup(request.app.state.database_path, reference)
+    except ReturnError as error:
+        query["error"] = str(error)
+    else:
+        query["picked_up"] = reference
+    return RedirectResponse("/staff/daily?" + urlencode(query) + "#pickups", status_code=303)
+
+
+@router.get("/staff/emails", include_in_schema=False, dependencies=[Depends(require_staff)])
+def email_outbox(request: Request):
+    return page(request, "email_outbox.html", emails=notifications.list_emails(request.app.state.database_path),
+                kinds=notifications.KINDS)
+
+
+@router.get("/staff/emails/{email_id}", include_in_schema=False, dependencies=[Depends(require_staff)])
+def email_detail(request: Request, email_id: int = Path(ge=1, le=9223372036854775807)):
+    email = notifications.get_email(request.app.state.database_path, email_id)
+    if email is None:
+        raise HTTPException(status_code=404, detail="Email not found.")
+    return page(request, "email_detail.html", email=email, kinds=notifications.KINDS)
 
 
 @router.post("/staff/daily/return", include_in_schema=False, dependencies=[Depends(require_staff)])
@@ -165,6 +189,7 @@ def utilization(request: Request, branch: str = "", start: str = "", end: str = 
                 max_rentals=max((row["rentals"] for row in rows), default=0),
                 top_url="?" + urlencode({**query, "view": "top"}), all_url="?" + urlencode({**query, "view": "all"}),
                 csv_url="/manager/reports/utilization.csv?" + urlencode(query),
+                pdf_url="/manager/reports/utilization.pdf?" + urlencode(query),
                 errors=errors, status_code=400 if errors else 200)
 
 
@@ -173,7 +198,19 @@ def utilization_export(request: Request, branch: str = "", start: str = "", end:
     start_day, end_day, _, group_by, rows, _, errors = _utilization_data(request, branch, start, end, group_by)
     if errors:
         raise HTTPException(status_code=400, detail=" ".join(errors.values()))
-    text = utilization_csv(rows, reports.REPORT_GROUPS[group_by], branch, start_day.isoformat(), end_day.isoformat())
+    text = reports.utilization_csv(rows, reports.REPORT_GROUPS[group_by], branch, start_day.isoformat(), end_day.isoformat())
     filename = f"vehicle-utilization-{start_day.isoformat()}-to-{end_day.isoformat()}.csv"
     return Response(text, media_type="text/csv; charset=utf-8",
+                    headers={"Content-Disposition": f'attachment; filename="{filename}"'})
+
+
+@router.get("/manager/reports/utilization.pdf", include_in_schema=False, dependencies=[Depends(require_manager)])
+def utilization_pdf_export(request: Request, branch: str = "", start: str = "", end: str = "", group_by: str = "model"):
+    start_day, end_day, _, group_by, rows, _, errors = _utilization_data(request, branch, start, end, group_by)
+    if errors:
+        raise HTTPException(status_code=400, detail=" ".join(errors.values()))
+    data = reports.utilization_pdf(rows, reports.REPORT_GROUPS[group_by], branch, start_day.isoformat(),
+                                   end_day.isoformat(), now_minute().replace("T", " "))
+    filename = f"vehicle-utilization-{start_day.isoformat()}-to-{end_day.isoformat()}.pdf"
+    return Response(data, media_type="application/pdf",
                     headers={"Content-Disposition": f'attachment; filename="{filename}"'})

@@ -1,10 +1,10 @@
 # Car Rental System
 
-CP317B - Group 03. Sprint 3 system.
+CP317B - Group 03. Final delivery.
 
 ## Current status
 
-The prototype provides customer registration and sign-in, staff fleet management, vehicle search, reservations, customer rental history, online cancellation, staff daily rental monitoring with recorded returns, a manager utilization report with top-5 ranking and CSV export, and a manager revenue summary. Search excludes confirmed bookings that overlap the requested dates. Customers can review estimated costs, confirm a booking, cancel a future booking, and find every rental in their account. Online cancellation closes 24 hours before pickup. Staff can record a vehicle's return, which persists across restarts. All nine backlog stories (Sprints 1-3) are implemented and technically tested; Product Owner acceptance is pending.
+The prototype provides customer registration and sign-in, staff fleet management, vehicle search, reservations, customer rental history, online cancellation, staff daily rental monitoring with recorded returns, a manager utilization report with top-5 ranking and CSV export, and a manager revenue summary. Search excludes confirmed bookings that overlap the requested dates. Customers can review estimated costs, confirm a booking, cancel a future booking, and find every rental in their account. Online cancellation closes 24 hours before pickup. Staff can record a vehicle's return, which persists across restarts. All nine backlog stories are implemented, including tokenized card payment with receipts and refunds, booking and cancellation emails (recorded in an outbox), PDF/CSV report exports, and automatic vehicle status at pickup and return. Everything is and technically tested; Product Owner acceptance is pending.
 
 ## Stack
 
@@ -91,6 +91,12 @@ Search shows cars marked Available by staff that have no overlapping confirmed r
 
 Search and booking use local server time; timezone conversion and daylight-saving transitions are not modeled. The prototype collects no payment. Use fictitious data and coordinate before entering test bookings into a shared database.
 
+## Try paying for a booking
+
+- On the review page, enter a card to confirm. Use the demo card `4242 4242 4242 4242` with any future expiry (for example `12/29`) and any 3-digit code. `4000 0000 0000 0002` is always declined.
+- The card number and security code are checked (Luhn, expiry, code length) and replaced by a random token; only the token, brand, last four digits, expiry, and cardholder name are stored. No real payment provider is connected.
+- After booking, open **View receipt** from the confirmation page or **Receipt** in My rentals. Cancelling refunds the payment, and the receipt shows the refund.
+
 ## Try rental history and cancellation
 
 - Sign in as a customer and open **My rentals** at [http://127.0.0.1:8000/account](http://127.0.0.1:8000/account). Bookings are grouped into current, upcoming, past, and cancelled, and completed rentals show when they were returned.
@@ -98,9 +104,10 @@ Search and booking use local server time; timezone conversion and daylight-savin
 
 ## Try daily rentals and the manager reports
 
-- Sign in as staff and open **Daily rentals**, or visit [http://127.0.0.1:8000/staff/daily](http://127.0.0.1:8000/staff/daily). Pick a branch and date to see pickups, cars on rent, returns due, and returns already recorded. Choose **Record return** when a car comes back.
-- Sign in as a manager and open **Utilization report**, or visit [http://127.0.0.1:8000/manager/reports/utilization](http://127.0.0.1:8000/manager/reports/utilization). Confirmed bookings are ranked by rental count for a branch and period, grouped by model, vehicle type, or category. The page opens on the top 5; choose **All** for the full ranking or **Export CSV** to download it.
-- Choose the **Revenue summary** tab, or visit [http://127.0.0.1:8000/manager/reports/revenue](http://127.0.0.1:8000/manager/reports/revenue). Pick a branch, period, and daily or monthly totals to see revenue and booking counts. Cancelled bookings are excluded. Reports never show customer details.
+- Sign in as staff and open **Daily rentals**, or visit [http://127.0.0.1:8000/staff/daily](http://127.0.0.1:8000/staff/daily). Pick a branch and date to see pickups, cars on rent, returns due, and returns already recorded. Choose **Record pickup** when the customer collects the car (the vehicle is marked rented) and **Record return** when it comes back (it is marked available again). A car out on a recorded rental can still be booked for dates after it is due back.
+- Open **Emails** to see the email outbox: every booking confirmation and cancellation sent to customers. The prototype has no mail server, so emails are recorded there instead of being delivered.
+- Sign in as a manager and open **Utilization report**, or visit [http://127.0.0.1:8000/manager/reports/utilization](http://127.0.0.1:8000/manager/reports/utilization). Confirmed bookings are ranked by rental count for a branch and period, grouped by model, vehicle type, or category. The page opens on the top 5; choose **All** for the full ranking, or **Export CSV** / **Export PDF** to download it.
+- Choose the **Revenue summary** tab, or visit [http://127.0.0.1:8000/manager/reports/revenue](http://127.0.0.1:8000/manager/reports/revenue). Pick a branch, period, and daily or monthly totals to see revenue and booking counts. Cancelled bookings are excluded, and both CSV and PDF exports are available. Reports never show customer details.
 
 ## Load optional demo data
 
@@ -112,7 +119,7 @@ Every Sprint 2 page needs bookings to show anything useful. From the repository 
 
 On macOS/Linux use `.venv/bin/python` instead. This adds fictitious accounts, eight vehicles, and fourteen bookings to your local database. Sign in with `demo_customer`, `demo_customer2`, `demo_staff`, or `demo_manager`; the password is `demo-pass-123`.
 
-The command refuses to run twice and never touches a database that already has the demo fleet. It is local demo data only: do not run it against a shared or real database.
+Running it again only fills in missing demo payments and recorded pickups. Bookings are placed relative to the day you run it, so add `--reset` to rebuild the demo fleet and bookings for today (demo accounts are kept). It is local demo data only: do not run it against a shared or real database.
 
 ## Create a staff or manager account locally
 
@@ -135,7 +142,7 @@ An initial staff account was provisioned on this development machine. Its genera
 .\.venv\Scripts\python.exe -m unittest discover -s tests -v
 ```
 
-On macOS/Linux, use `.venv/bin/python` instead. Tests use temporary databases and do not modify your local data. The suite has 15 authentication, 17 fleet, 9 search, 12 reservation, 11 Sprint 2 page, 26 Sprint 2 backend, and 9 Sprint 3 page checks (99 total). See the files in `docs/` for technical verification and pending Product Owner review.
+On macOS/Linux, use `.venv/bin/python` instead. Tests use temporary databases and do not modify your local data. The suite has 15 authentication, 17 fleet, 9 search, 12 reservation, 11 Sprint 2 page, 26 Sprint 2 backend, 9 Sprint 3 page, and 11 final delivery checks (110 total). See the files in `docs/` for technical verification and pending Product Owner review.
 
 If port 8000 is occupied, use `--port 8001` and open the equivalent URLs on port 8001.
 
@@ -154,10 +161,12 @@ app/
   search_routes.py       # Search page
   reservations.py        # Pricing, booking transaction, cancellation, returns, and history
   reservation_routes.py  # Review, confirmation, receipt, and cancellation pages
-  reports.py             # Daily rental monitoring and utilization report queries
+  reports.py             # Daily monitoring, utilization and revenue reports, CSV/PDF export
   sprint2_routes.py      # Sprint 2 pages for history, cancellation, daily, and utilization (top 5, CSV)
-  sprint3_routes.py      # Revenue summary page
-  sprint3_placeholders.py # Revenue, CSV, and 24-hour cancellation helpers (backend to consolidate)
+  sprint3_routes.py      # Revenue summary page and its CSV/PDF exports
+  payments.py            # Card validation and tokenization, payment and refund records
+  notifications.py       # Booking and cancellation emails, recorded in the outbox
+  pdf.py                 # Dependency-free PDF writer for report exports
   database.py            # SQLite connections, schema, and column migration
   models.py              # Public user and vehicle models
   dev_seed.py            # Optional local demo data for every Sprint 2 page
@@ -200,11 +209,21 @@ Cancelled bookings release their dates and are excluded from reports. Returns ar
 | Story | Feature | Points | Status |
 | --- | --- | ---: | --- |
 | ADMIN-02 | Recorded returns persisted in SQLite (Sprint 2 carry-over) | 3 | Implemented; Product Owner review pending |
-| REP-01 | Top-5 ranking and CSV export | 5 | Implemented; PDF export carried over to final delivery |
+| REP-01 | Top-5 ranking, CSV and PDF export | 5 | Implemented; Product Owner review pending |
 | REP-02 | Revenue summary (daily and monthly, by branch) | 3 | Implemented; Product Owner review pending |
-| UI-04 | 24-hour cancellation cutoff | 2 | Implemented; email notification carried over to final delivery |
+| UI-04 | 24-hour cancellation cutoff | 2 | Implemented; Product Owner review pending |
 
-Carried over to final delivery: payment tokenization and receipts (UI-02/UI-03, pending a Product Owner scope decision), cancellation emails (UI-04), PDF report export (REP-01), and automatic vehicle status changes at pickup and return.
+## Final delivery scope
+
+| Story | Feature | Status |
+| --- | --- | --- |
+| UI-02 | Tokenized card payment at booking (simulated provider) | Implemented |
+| UI-03 | Printable receipts, showing refunds after cancellation | Implemented |
+| UI-04 | Booking confirmation and cancellation emails (recorded outbox) | Implemented |
+| REP-01 / REP-02 | PDF export for both reports; CSV export for revenue | Implemented |
+| ADMIN-02 | Record pickup; automatic vehicle status (rented at pickup, available at return) | Implemented |
+
+Known limits of the prototype: payments use a simulated tokenizer rather than a real provider, emails are recorded rather than delivered, times use the server's local clock, and data is stored in a local SQLite file.
 
 ## Team
 

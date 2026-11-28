@@ -8,6 +8,7 @@
   <div class="workspace-grid">
     <a class="workspace-card" href="/staff/daily"><span class="feature-number" aria-hidden="true">01</span><h2>Daily rentals</h2><p>Pickups, cars on rent, and returns for a branch and day.</p></a>
     <a class="workspace-card" href="/staff/fleet"><span class="feature-number" aria-hidden="true">02</span><h2>Manage fleet</h2><p>Add, edit, remove, and restore vehicles and rates.</p></a>
+    <a class="workspace-card" href="/staff/emails"><span class="feature-number" aria-hidden="true">{{ '05' if user.role == 'manager' else '03' }}</span><h2>Email outbox</h2><p>Booking confirmations and cancellations sent to customers.</p></a>
     {% if user.role == 'manager' %}<a class="workspace-card" href="/manager/reports/utilization"><span class="feature-number" aria-hidden="true">03</span><h2>Utilization report</h2><p>Most-rented vehicles and categories by branch and period.</p></a>
     <a class="workspace-card" href="/manager/reports/revenue"><span class="feature-number" aria-hidden="true">04</span><h2>Revenue summary</h2><p>Daily and monthly revenue and bookings by branch.</p></a>{% endif %}
   </div>

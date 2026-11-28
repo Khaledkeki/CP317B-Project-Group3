@@ -6,8 +6,12 @@ from pathlib import Path
 import re
 import secrets
 
+from app import notifications
 from app.database import get_connection
-from app.search import validate_dates
+from app.payments import CardToken, get_payment, record_payment, refund_payment
+from app.search import BOOKABLE_VEHICLE, validate_dates
+
+CANCEL_CUTOFF_HOURS = 24
 
 
 class ReservationError(ValueError):
@@ -51,8 +55,9 @@ def quote_on_connection(connection, vehicle_id: int, branch: str, pickup: str, r
     dates, errors = validate_dates({"pickup": pickup, "return_time": return_time})
     if errors:
         raise ReservationError(" ".join(errors.values()))
-    vehicle = connection.execute("SELECT * FROM vehicles WHERE id = ?", (vehicle_id,)).fetchone()
-    if (vehicle is None or vehicle["retired_at"] is not None or vehicle["status"] != "available"
+    vehicle = connection.execute("SELECT * FROM vehicles WHERE id = ? AND " + BOOKABLE_VEHICLE,
+                                 (vehicle_id,)).fetchone()
+    if (vehicle is None or vehicle["retired_at"] is not None
             or not branch or vehicle["branch"].casefold() != branch.strip().casefold()):
         raise ReservationError("This vehicle is no longer available at the selected branch. Please search again.")
     overlap = connection.execute(
@@ -73,7 +78,11 @@ def get_quote(database: Path, vehicle_id: int, branch: str, pickup: str, return_
 
 
 def create_reservation(database: Path, user_id: int, vehicle_id: int, branch: str, pickup: str,
-                       return_time: str, version: str, request_key: str) -> str:
+                       return_time: str, version: str, request_key: str, card: CardToken | None = None) -> str:
+    """Book the vehicle, take the tokenized payment, and email a confirmation, all in one transaction.
+
+    The booking pages always pass a card; card=None is for administrative and test bookings.
+    """
     if not re.fullmatch(r"[A-Za-z0-9_-]{32,80}", request_key):
         raise ReservationError("This booking form has expired. Please review the vehicle again.")
     with get_connection(database) as connection:
@@ -92,12 +101,18 @@ def create_reservation(database: Path, user_id: int, vehicle_id: int, branch: st
         if not re.fullmatch(r"[0-9]{1,18}", version) or int(version) != quote.version:
             raise ReservationError("The vehicle details or rate changed. Please search and review the updated details.")
         reference = "CR-" + secrets.token_hex(8).upper()
-        connection.execute(
+        cursor = connection.execute(
             "INSERT INTO reservations (reference, request_key, user_id, vehicle_id, vehicle_name, branch, "
             "pickup, return_time, daily_rate_cents, charged_days, total_cents) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             (reference, request_key, user_id, quote.vehicle_id, quote.name, quote.branch, quote.pickup,
              quote.return_time, quote.rate_cents, quote.days, quote.total_cents),
         )
+        now = now_minute()
+        if card:
+            record_payment(connection, cursor.lastrowid, card, quote.total_cents, now)
+        booking = connection.execute("SELECT * FROM reservations WHERE id = ?", (cursor.lastrowid,)).fetchone()
+        notifications.booking_confirmed(
+            connection, booking, f"{card.brand} ending {card.last4}" if card else "no payment taken", now)
         return reference
 
 
@@ -119,9 +134,21 @@ def phase(row, now: str) -> str:
     return "current" if row["pickup"] <= now else "upcoming"
 
 
+def cancel_deadline(pickup: str) -> str:
+    """Online cancellation closes CANCEL_CUTOFF_HOURS before pickup."""
+    return (datetime.fromisoformat(pickup) - timedelta(hours=CANCEL_CUTOFF_HOURS)).strftime("%Y-%m-%dT%H:%M")
+
+
+def cancellation(booking, current: str, now: str) -> dict:
+    deadline = cancel_deadline(booking["pickup"])
+    closed = current == "upcoming" and now >= deadline
+    return {"can_cancel": current == "upcoming" and not closed, "cancel_closed": closed, "cancel_deadline": deadline}
+
+
 def booking_phase(booking) -> dict:
-    current = phase(booking, now_minute())
-    return {"phase": current, "can_cancel": current == "upcoming", "returned_at": booking["returned_at"]}
+    now = now_minute()
+    current = phase(booking, now)
+    return {"phase": current, "returned_at": booking["returned_at"], **cancellation(booking, current, now)}
 
 
 def rental_history(database: Path, user_id: int) -> dict[str, list[dict]]:
@@ -132,7 +159,7 @@ def rental_history(database: Path, user_id: int) -> dict[str, list[dict]]:
     groups: dict[str, list[dict]] = {"current": [], "upcoming": [], "past": [], "cancelled": []}
     for row in rows:
         current = phase(row, now)
-        groups[current].append({**dict(row), "phase": current, "can_cancel": current == "upcoming"})
+        groups[current].append({**dict(row), "phase": current, **cancellation(row, current, now)})
     groups["current"].sort(key=lambda item: item["return_time"])
     groups["upcoming"].sort(key=lambda item: item["pickup"])
     groups["past"].sort(key=lambda item: item["return_time"], reverse=True)
@@ -153,13 +180,17 @@ def cancel_reservation(database: Path, user_id: int, reference: str) -> None:
             raise CancellationError("This reservation is already cancelled.")
         if row["returned_at"]:
             raise CancellationError("This rental has already been returned.")
-        if row["pickup"] <= now:
+        if row["pickup"] <= now or row["picked_up_at"]:
             raise CancellationError("This rental has already started, so it can no longer be cancelled online.")
+        if now >= cancel_deadline(row["pickup"]):
+            raise CancellationError("Online cancellation closes 24 hours before pickup.")
         updated = connection.execute(
             "UPDATE reservations SET status = 'cancelled' "
             "WHERE id = ? AND status = 'confirmed' AND returned_at IS NULL", (row["id"],))
         if updated.rowcount != 1:
             raise CancellationError("This reservation is already cancelled.")
+        refunded = refund_payment(connection, row["id"], now)
+        notifications.booking_cancelled(connection, row, refunded, now)
 
 
 def record_return(database: Path, reference: str) -> None:
@@ -174,7 +205,44 @@ def record_return(database: Path, reference: str) -> None:
             raise ReturnError("This vehicle's return was already recorded.")
         if row["pickup"] > now:
             raise ReturnError("This rental hasn't started yet, so there is nothing to return.")
-        updated = connection.execute("UPDATE reservations SET returned_at = ? WHERE id = ? AND returned_at IS NULL",
-                                     (now, row["id"]))
+        updated = connection.execute(
+            "UPDATE reservations SET returned_at = ?, picked_up_at = COALESCE(picked_up_at, pickup) "
+            "WHERE id = ? AND returned_at IS NULL", (now, row["id"]))
         if updated.rowcount != 1:
             raise ReturnError("This vehicle's return was already recorded.")
+        # Automatic status: a car that went out on this booking is available again.
+        connection.execute("UPDATE vehicles SET status = 'available', version = version + 1 "
+                           "WHERE id = ? AND status = 'rented'", (row["vehicle_id"],))
+
+
+def record_pickup(database: Path, reference: str) -> None:
+    """Hand the car to the customer: record the pickup and mark the vehicle rented."""
+    now = now_minute()
+    with get_connection(database) as connection:
+        connection.execute("BEGIN IMMEDIATE")
+        row = connection.execute("SELECT * FROM reservations WHERE reference = ?", (reference,)).fetchone()
+        if row is None or row["status"] != "confirmed":
+            raise ReturnError("That booking can't be picked up. Reload the page and try again.")
+        if row["picked_up_at"] or row["returned_at"]:
+            raise ReturnError("This pickup was already recorded.")
+        if row["pickup"][:10] > now[:10]:
+            raise ReturnError("This booking's pickup day hasn't arrived yet.")
+        if row["return_time"] <= now:
+            raise ReturnError("This booking's rental period has already ended.")
+        vehicle = connection.execute("SELECT status FROM vehicles WHERE id = ?", (row["vehicle_id"],)).fetchone()
+        if vehicle["status"] == "under_repair":
+            raise ReturnError("This vehicle is marked under repair. Update it in the fleet before handing it over.")
+        connection.execute("UPDATE reservations SET picked_up_at = ? WHERE id = ? AND picked_up_at IS NULL",
+                           (now, row["id"]))
+        connection.execute("UPDATE vehicles SET status = 'rented', version = version + 1 WHERE id = ?",
+                           (row["vehicle_id"],))
+
+
+def get_receipt(database: Path, user_id: int, reference: str):
+    """The customer's own booking with its payment (payment is None if booked without one)."""
+    with get_connection(database) as connection:
+        booking = connection.execute(
+            "SELECT reservations.*, users.name AS customer_name, users.email AS customer_email "
+            "FROM reservations JOIN users ON users.id = reservations.user_id "
+            "WHERE reservations.user_id = ? AND reference = ?", (user_id, reference)).fetchone()
+        return (booking, get_payment(connection, booking["id"])) if booking else (None, None)

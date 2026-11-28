@@ -48,6 +48,9 @@
     <li class="stat-tile"><span class="stat-value">${{ average }}</span><span class="stat-label">Average per booking</span></li>
     {% if best %}<li class="stat-tile"><span class="stat-value stat-text">{{ best.label }}</span><span class="stat-label">Best {{ 'day' if granularity == 'daily' else 'month' }} (${{ best.revenue }})</span></li>{% endif %}
   </ul>
+  <div class="report-toolbar"><span></span>
+    <div class="export-actions"><a class="button secondary" href="{{ csv_url }}" download>Export CSV</a><a class="button secondary" href="{{ pdf_url }}" download>Export PDF</a></div>
+  </div>
   <div class="table-wrap">
     <table class="data-table report-table">
       <caption class="visually-hidden">{{ granularities[granularity] }} revenue and bookings, oldest first</caption>
@@ -65,7 +68,7 @@
       <tfoot><tr><th scope="row">Total</th><td class="num">{{ bookings }}</td><td class="num">${{ total }}</td><td></td></tr></tfoot>
     </table>
   </div>
-  <p class="field-hint">Revenue is the saved booking total for confirmed bookings whose pickup falls in each period. Cancelled bookings are excluded. Amounts are estimates; no payments are collected in this prototype.</p>
+  <p class="field-hint">Revenue is the saved booking total for confirmed bookings whose pickup falls in each period. Cancelled bookings are excluded. Refunded cancellations are not counted.</p>
   {% else %}
   <div class="empty-state"><h2>No revenue in this period</h2><p>Try a longer period or a different branch.</p></div>
   {% endif %}

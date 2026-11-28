@@ -58,8 +58,10 @@ class ReservationTests(unittest.TestCase):
         parser.feed(response.text)
         return response, parser.values
 
+    CARD = {'cardholder': 'Customer One', 'card_number': '4242 4242 4242 4242', 'expiry': '12/39', 'cvc': '123'}
+
     def confirm(self, form):
-        return self.client.post('/reservations/confirm', data=form)
+        return self.client.post('/reservations/confirm', data={**self.CARD, **form})
 
     def test_booking_journey_pricing_confirmation_account_and_search(self):
         review, form = self.review_form()
