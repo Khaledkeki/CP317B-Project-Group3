@@ -210,6 +210,8 @@ def main():
         for username, code, offset, hours, status in BOOKINGS:
             vehicle_id, name, branch, cents = vehicles[code]
             pickup = now + timedelta(hours=offset)
+            if 0 < offset <= 3:  # "pickup today": keep it on today's date even when seeded late at night
+                pickup = max(min(pickup, now.replace(hour=23, minute=55)), now + timedelta(minutes=5))
             return_time = pickup + timedelta(hours=hours) if hours else max(end_of_today, now + timedelta(hours=1))
             days = -(-(return_time - pickup) // timedelta(days=1))
             connection.execute(
