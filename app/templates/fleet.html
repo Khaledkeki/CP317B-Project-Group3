@@ -34,6 +34,7 @@
   <div class="vehicle-grid">
     {% for vehicle in vehicles %}
     <article class="vehicle-card" aria-labelledby="vehicle-{{ vehicle.id }}">
+      <div class="vehicle-photo">{% if vehicle.photo %}<img src="/media/vehicles/{{ vehicle.photo }}" alt="{{ vehicle.name }}" loading="lazy">{% else %}<span class="photo-placeholder" aria-hidden="true">No photo</span>{% endif %}</div>
       <div class="vehicle-heading"><span class="eyebrow">{{ vehicle.fleet_code }}</span><span class="status-badge">{{ 'Removed' if vehicle.retired_at else choices.status[vehicle.status] }}</span></div>
       <h2 id="vehicle-{{ vehicle.id }}">{{ vehicle.name }}</h2>
       <p class="vehicle-rate">${{ vehicle.daily_rate }} <span>per day</span></p>

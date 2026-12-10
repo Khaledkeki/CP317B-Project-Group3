@@ -1,0 +1,71 @@
+{% extends "base.html" %}
+{% set booking = report.booking %}
+{% block title %}{{ stage | capitalize }} inspection {{ booking.reference }} | Car Rental System{% endblock %}
+{% block content %}
+<section class="fleet-panel inspection-panel" aria-labelledby="page-title">
+  <a class="back-link" href="/staff/daily?branch={{ booking.branch | urlencode }}">Back to daily rentals</a>
+  <p class="eyebrow">{{ 'Pickup' if stage == 'pickup' else 'Return' }} inspection &middot; {{ booking.reference }}</p>
+  <h1 class="page-title" id="page-title">{{ 'Hand over' if stage == 'pickup' else 'Check in' }} the {{ booking.vehicle_name }}</h1>
+  <p class="intro">
+    {% if stage == 'pickup' %}Photograph the car from the four angles below before giving the keys to {{ booking.customer_name }}. These photos are the &ldquo;before&rdquo; record that the return photos are compared against.
+    {% else %}Photograph the car from the same four angles as at pickup. Each photo is compared automatically with its pickup photo, and any new damage is marked for you to review.{% endif %}
+  </p>
+  <dl class="booking-meta inspection-meta">
+    <div><dt>Customer</dt><dd>{{ booking.customer_name }}</dd></div>
+    <div><dt>Vehicle</dt><dd>{{ booking.vehicle_name }} &middot; {{ booking.fleet_code }}</dd></div>
+    <div><dt>Pickup</dt><dd>{{ booking.pickup | replace('T', ' ') }}</dd></div>
+    <div><dt>Return</dt><dd>{{ booking.return_time | replace('T', ' ') }}</dd></div>
+  </dl>
+  {% if errors.get('form') %}<p class="message error" role="alert">{{ errors.form }}</p>
+  {% elif errors %}<p class="message error" role="alert">Please fix the highlighted items and submit again. For your security, photos need to be chosen again after an error.</p>{% endif %}
+  {% if stage == 'return' and not report.pickup %}<p class="message" role="note">No pickup photos were recorded for this booking, so the return photos will be saved but can&rsquo;t be compared.</p>{% endif %}
+
+  {% if not blocked %}
+  <form method="post" action="/staff/bookings/{{ booking.reference }}/{{ stage }}" enctype="multipart/form-data" class="inspection-form" id="inspection-form">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <fieldset class="angle-grid">
+      <legend>Photos <span class="field-hint">(4 required)</span></legend>
+      {% for angle, label in angles.items() %}
+      <div class="angle-card{% if errors.get(angle) %} has-error{% endif %}">
+        <div class="angle-head"><span class="angle-number" aria-hidden="true">{{ loop.index }}</span><label for="{{ angle }}">{{ label }}</label></div>
+        <p class="field-hint" id="{{ angle }}-hint">{{ hints[angle] }}</p>
+        {% if stage == 'return' and report.pickup and report.pickup.photos.get(angle) %}
+        <figure class="angle-reference">
+          <img src="/media/inspections/{{ report.pickup.photos[angle].photo }}" alt="{{ label }} at pickup" loading="lazy">
+          <figcaption>At pickup: match this position</figcaption>
+        </figure>{% endif %}
+        <div class="angle-preview" id="{{ angle }}-preview" hidden><img alt="Selected {{ label | lower }} photo"></div>
+        <input class="file-input" id="{{ angle }}" name="{{ angle }}" type="file" accept="image/*" capture="environment" required
+          aria-describedby="{{ angle }}-hint{% if errors.get(angle) %} {{ angle }}-error{% endif %}" {% if errors.get(angle) %}aria-invalid="true"{% endif %}>
+        {% if errors.get(angle) %}<p class="field-error" id="{{ angle }}-error">{{ errors[angle] }}</p>{% endif %}
+      </div>
+      {% endfor %}
+    </fieldset>
+    <div class="form-grid inspection-details">
+      <div class="form-field">
+        <label for="mileage">Odometer (km)</label>
+        {% if stage == 'return' and report.pickup %}<p class="field-hint" id="mileage-hint">At pickup: {{ '{:,}'.format(report.pickup.mileage) }} km</p>{% endif %}
+        <input id="mileage" name="mileage" type="number" min="0" max="2000000" step="1" inputmode="numeric" required value="{{ values.get('mileage', '') }}"
+          {% if errors.get('mileage') %}aria-invalid="true" aria-describedby="mileage-error"{% endif %}>
+        {% if errors.get('mileage') %}<p class="field-error" id="mileage-error">{{ errors.mileage }}</p>{% endif %}
+      </div>
+      <div class="form-field">
+        <label for="fuel">Fuel level</label>
+        {% if stage == 'return' and report.pickup %}<p class="field-hint">At pickup: {{ fuel_levels[report.pickup.fuel_eighths] }}</p>{% endif %}
+        <select id="fuel" name="fuel" required {% if errors.get('fuel') %}aria-invalid="true" aria-describedby="fuel-error"{% endif %}>
+          <option value="">Choose a level</option>
+          {% for value, label in fuel_levels.items() %}<option value="{{ value }}" {% if values.get('fuel') == value | string %}selected{% endif %}>{{ label }}</option>{% endfor %}
+        </select>
+        {% if errors.get('fuel') %}<p class="field-error" id="fuel-error">{{ errors.fuel }}</p>{% endif %}
+      </div>
+    </div>
+    <div class="vehicle-actions">
+      <button class="button" type="submit" id="inspection-submit">{{ 'Record pickup' if stage == 'pickup' else 'Record return and check for damage' }}</button>
+      <a href="/staff/daily?branch={{ booking.branch | urlencode }}">Cancel</a>
+    </div>
+    <p class="field-hint" id="inspection-busy" hidden role="status">{{ 'Saving photos…' if stage == 'pickup' else 'Comparing photos with pickup. This takes a few seconds…' }}</p>
+  </form>
+  {% endif %}
+</section>
+<script src="{{ url_for('static', path='/js/inspection.js') }}" defer></script>
+{% endblock %}

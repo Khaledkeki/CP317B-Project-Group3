@@ -10,6 +10,10 @@ from datetime import datetime, timedelta
 import secrets
 import sys
 
+import json
+from pathlib import Path
+
+from app import damage, media
 from app.auth import register_user
 from app.database import DATABASE_PATH, get_connection, initialize_database
 
@@ -37,8 +41,8 @@ BOOKINGS = [
     ("demo_customer", "DEMO-05", 24 * 14, 48, "confirmed"),    # upcoming
     ("demo_customer", "DEMO-06", 24 * 3, 24, "cancelled"),     # cancelled
     ("demo_customer", "DEMO-08", 10, 48, "confirmed"),         # upcoming, inside 24h cancel cutoff
-    ("demo_customer2", "DEMO-01", 3, 48, "confirmed"),         # pickup today
-    ("demo_customer2", "DEMO-03", -48, None, "confirmed"),     # return due today
+    ("demo_customer2", "DEMO-05", 3, 48, "confirmed"),         # pickup today
+    ("demo_customer2", "DEMO-01", -48, None, "confirmed"),     # Corolla due back today: test the damage check
     ("demo_customer2", "DEMO-01", -24 * 25, 48, "confirmed"),
     ("demo_customer2", "DEMO-04", -24 * 15, 96, "confirmed"),
     ("demo_customer2", "DEMO-01", -24 * 5, 24, "confirmed"),
@@ -84,9 +88,88 @@ def complete_demo_history(connection) -> int:
     return added
 
 
+DEMO_PHOTOS = Path(__file__).resolve().parent.parent / "demo" / "photos"
+VEHICLE_PHOTOS = {"DEMO-01": "toyota-corolla", "DEMO-02": "honda-civic", "DEMO-03": "toyota-rav4-hybrid",
+                  "DEMO-04": "tesla-model-3", "DEMO-05": "chrysler-pacifica", "DEMO-06": "mazda-3-hatch",
+                  "DEMO-07": "ford-f-150", "DEMO-08": "bmw-5-series"}
+ANGLES = ("front", "driver_side", "passenger_side", "rear")
+
+
+def demo_photo(*parts: str) -> bytes:
+    return damage.normalise_upload((DEMO_PHOTOS.joinpath(*parts)).read_bytes())
+
+
+def add_vehicle_photos() -> None:
+    with get_connection() as connection:
+        missing = connection.execute("SELECT id, fleet_code FROM vehicles WHERE fleet_code LIKE 'DEMO-%' "
+                                     "AND photo IS NULL").fetchall()
+    for row in missing:
+        if row["fleet_code"] in VEHICLE_PHOTOS:
+            name = media.store(DATABASE_PATH, "vehicles", demo_photo("vehicles", VEHICLE_PHOTOS[row["fleet_code"]] + ".jpg"))
+            with get_connection() as connection:
+                connection.execute("UPDATE vehicles SET photo = ? WHERE id = ?", (name, row["id"]))
+
+
+def _inspect(booking_id: int, stage: str, staff_id: int, when: str, mileage: int, fuel: int) -> None:
+    """Record a demo inspection from the demo photo set; return photos are compared for real."""
+    with get_connection() as connection:
+        if connection.execute("SELECT 1 FROM inspections WHERE reservation_id = ? AND stage = ?",
+                              (booking_id, stage)).fetchone():
+            return
+    rows, results = [], []
+    for angle in ANGLES:
+        name = media.store(DATABASE_PATH, "inspections", demo_photo("inspection", stage, angle + ".jpg"))
+        if stage == "pickup":
+            rows.append((angle, name, None, None, None, "[]"))
+            continue
+        pickup = demo_photo("inspection", "pickup", angle + ".jpg")
+        result = damage.compare(pickup, media.read(DATABASE_PATH, "inspections", name))
+        annotated = media.store(DATABASE_PATH, "inspections", result.annotated)
+        rows.append((angle, name, annotated, result.status, result.similarity,
+                     json.dumps([region.__dict__ for region in result.regions])))
+        results.append(result.status)
+    status = None if stage == "pickup" else ("detected" if "damage" in results else "clear")
+    with get_connection() as connection:
+        cursor = connection.execute(
+            "INSERT INTO inspections (reservation_id, stage, mileage, fuel_eighths, inspected_by, created_at, "
+            "damage_status) VALUES (?, ?, ?, ?, ?, ?, ?)", (booking_id, stage, mileage, fuel, staff_id, when, status))
+        connection.executemany(
+            "INSERT INTO inspection_photos (inspection_id, angle, photo, annotated, result, similarity, regions) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?)", [(cursor.lastrowid, *row) for row in rows])
+
+
+def add_demo_inspections() -> None:
+    """Corolla (DEMO-01): one finished inspection with damage found, and one car due back today
+    with pickup photos on file, so the return check can be tried with demo/photos/inspection/return."""
+    with get_connection() as connection:
+        staff = connection.execute("SELECT id FROM users WHERE username = 'demo_staff'").fetchone()
+        bookings = connection.execute(
+            "SELECT reservations.*, users.username FROM reservations JOIN vehicles ON vehicles.id = vehicle_id "
+            "JOIN users ON users.id = reservations.user_id WHERE vehicles.fleet_code = 'DEMO-01' "
+            "AND reservations.status = 'confirmed' ORDER BY pickup").fetchall()
+    if staff is None:
+        return
+    for booking in bookings:
+        if booking["username"] == "demo_customer" and booking["returned_at"]:
+            _inspect(booking["id"], "pickup", staff["id"], booking["picked_up_at"], 23480, 8)
+            _inspect(booking["id"], "return", staff["id"], booking["returned_at"], 23912, 5)
+        elif booking["picked_up_at"] and not booking["returned_at"]:
+            _inspect(booking["id"], "pickup", staff["id"], booking["picked_up_at"], 24310, 8)
+
+
 def remove_demo_fleet(connection) -> None:
     """Delete the demo vehicles and everything booked on them (demo accounts are kept)."""
-    bookings = "SELECT reservations.id FROM reservations JOIN vehicles ON vehicles.id = reservations.vehicle_id "                "WHERE vehicles.fleet_code LIKE 'DEMO-%'"
+    bookings = ("SELECT reservations.id FROM reservations JOIN vehicles ON vehicles.id = reservations.vehicle_id "
+                "WHERE vehicles.fleet_code LIKE 'DEMO-%'")
+    inspections = f"SELECT id FROM inspections WHERE reservation_id IN ({bookings})"
+    files = [name for row in connection.execute(
+        f"SELECT photo, annotated FROM inspection_photos WHERE inspection_id IN ({inspections})")
+        for name in row if name]
+    media.remove(DATABASE_PATH, "inspections", files)
+    media.remove(DATABASE_PATH, "vehicles", [row["photo"] for row in connection.execute(
+        "SELECT photo FROM vehicles WHERE fleet_code LIKE 'DEMO-%' AND photo IS NOT NULL")])
+    connection.execute(f"DELETE FROM inspection_photos WHERE inspection_id IN ({inspections})")
+    connection.execute(f"DELETE FROM inspections WHERE reservation_id IN ({bookings})")
     connection.execute(f"DELETE FROM emails WHERE reservation_id IN ({bookings})")
     connection.execute(f"DELETE FROM payments WHERE reservation_id IN ({bookings})")
     connection.execute(f"DELETE FROM reservations WHERE id IN ({bookings})")
@@ -99,10 +182,15 @@ def main():
         with get_connection() as connection:
             remove_demo_fleet(connection)
         print("Removed the old demo vehicles and bookings.")
+    added = None
     with get_connection() as connection:
         if connection.execute("SELECT 1 FROM vehicles WHERE fleet_code = 'DEMO-01'").fetchone():
             added = complete_demo_history(connection)
-            print(f"Demo data already exists. Updated it for payments and pickups ({added} payments added).")
+        if added is not None:
+            add_vehicle_photos()
+            add_demo_inspections()
+            print(f"Demo data already exists. Updated it for payments, pickups, photos, and inspections "
+                  f"({added} payments added).")
             return
     users = {}
     for name, email, username, role in ACCOUNTS:
@@ -130,9 +218,13 @@ def main():
                 ("CR-" + secrets.token_hex(8).upper(), secrets.token_urlsafe(32), users[username], vehicle_id, name,
                  branch, fmt(pickup), fmt(return_time), cents, days, cents * days, status))
         complete_demo_history(connection)
+    add_vehicle_photos()
+    add_demo_inspections()
     print("Demo data added. Sign in at http://127.0.0.1:8000/login with any of these (password: " + PASSWORD + "):")
     for _, _, username, role in ACCOUNTS:
         print(f"  {username:16} {role}")
+    print("To try the damage check: sign in as demo_staff, open Daily rentals (Waterloo), choose Record return\n"
+          "on the Toyota Corolla, and upload the four photos in demo/photos/inspection/return.")
 
 
 if __name__ == "__main__":

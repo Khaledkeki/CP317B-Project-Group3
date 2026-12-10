@@ -1,0 +1,80 @@
+{% extends "base.html" %}
+{% set booking = report.booking %}
+{% set returned = report['return'] %}
+{% block title %}Inspection report {{ booking.reference }} | Car Rental System{% endblock %}
+{% block content %}
+<section class="fleet-panel inspection-panel" aria-labelledby="page-title">
+  {% if staff_view %}<a class="back-link" href="/staff/daily?branch={{ booking.branch | urlencode }}">Back to daily rentals</a>
+  {% else %}<a class="back-link" href="/reservations/{{ booking.reference }}">Back to reservation</a>{% endif %}
+  <p class="eyebrow">Inspection report &middot; {{ booking.reference }}</p>
+  <h1 class="page-title" id="page-title">{{ booking.vehicle_name }}</h1>
+  {% if request.query_params.get('completed') %}<p class="message success" role="status">Return recorded. The photos were compared automatically with the pickup photos{% if returned and returned.damage_status == 'detected' %}; please review the marked areas below{% endif %}.</p>{% endif %}
+  {% if request.query_params.get('reviewed') == 'confirm' %}<p class="message success" role="status">Damage confirmed. The vehicle is now marked under repair and the customer has been emailed.</p>
+  {% elif request.query_params.get('reviewed') == 'dismiss' %}<p class="message success" role="status">Marked as reviewed: no damage. The vehicle stays available.</p>{% endif %}
+  {% if errors.get('form') %}<p class="message error" role="alert">{{ errors.form }}</p>{% endif %}
+
+  {% if not report.pickup and not returned %}
+  <div class="empty-state"><h2>No inspection yet</h2><p>Photos are taken when the car is picked up and again when it&rsquo;s returned.</p></div>
+  {% else %}
+  {% set status = returned.damage_status if returned else None %}
+  <div class="verdict verdict-{{ status or 'pending' }}" role="status">
+    <p class="verdict-title">
+      {% if not returned %}Pickup inspection recorded
+      {% elif status == 'detected' %}Possible new damage: {{ report.damage_count }} area{{ '' if report.damage_count == 1 else 's' }} marked
+      {% else %}{{ status_labels[status] }}{% endif %}
+    </p>
+    <p class="verdict-text">
+      {% if not returned %}The car&rsquo;s condition was photographed at pickup. It will be compared automatically when the car is returned.
+      {% elif status == 'detected' %}{% if staff_view %}Each marked area changed between pickup and return. Check the photos, then confirm the damage or dismiss it (for example, if it&rsquo;s dirt or a reflection).{% else %}Our staff are reviewing the marked areas. You&rsquo;ll be emailed with the outcome.{% endif %}
+      {% elif status == 'confirmed' %}Staff reviewed the marked areas and confirmed new damage. The vehicle has been sent for repair.
+      {% elif status == 'dismissed' %}Staff reviewed the marked areas and found no damage.
+      {% elif status == 'clear' %}Every return photo matched its pickup photo.
+      {% else %}No pickup photos were on file, so the return photos could not be compared.{% endif %}
+    </p>
+    {% if staff_view and status == 'detected' %}
+    <form method="post" action="/staff/bookings/{{ booking.reference }}/inspection/review" class="vehicle-actions">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <button class="button danger" type="submit" name="decision" value="confirm">Confirm damage and send for repair</button>
+      <button class="button secondary" type="submit" name="decision" value="dismiss">Dismiss: no damage</button>
+    </form>{% endif %}
+  </div>
+
+  <dl class="booking-meta inspection-meta">
+    <div><dt>Customer</dt><dd>{{ booking.customer_name }}</dd></div>
+    <div><dt>Vehicle</dt><dd>{{ booking.vehicle_name }} &middot; {{ booking.fleet_code }}</dd></div>
+    {% if report.pickup %}<div><dt>At pickup</dt><dd>{{ report.pickup.created_at | replace('T', ' ') }}<br>{{ '{:,}'.format(report.pickup.mileage) }} km &middot; fuel {{ fuel_levels[report.pickup.fuel_eighths] }}</dd></div>{% endif %}
+    {% if returned %}<div><dt>At return</dt><dd>{{ returned.created_at | replace('T', ' ') }}<br>{{ '{:,}'.format(returned.mileage) }} km &middot; fuel {{ fuel_levels[returned.fuel_eighths] }}</dd></div>{% endif %}
+    {% if report.distance is not none %}<div><dt>Driven</dt><dd>{{ '{:,}'.format(report.distance) }} km</dd></div>
+    <div><dt>Fuel change</dt><dd>{% if report.fuel_change < 0 %}{{ -report.fuel_change }}/8 tank lower{% elif report.fuel_change > 0 %}{{ report.fuel_change }}/8 tank higher{% else %}Same level{% endif %}</dd></div>{% endif %}
+  </dl>
+
+  <h2>Photos</h2>
+  <div class="comparison-list">
+    {% for angle, label in angles.items() %}
+    {% set before = report.pickup.photos.get(angle) if report.pickup else None %}
+    {% set after = returned.photos.get(angle) if returned else None %}
+    <article class="comparison" aria-labelledby="angle-{{ angle }}">
+      <div class="comparison-head">
+        <h3 id="angle-{{ angle }}">{{ label }}</h3>
+        {% if after %}<span class="phase-badge result-{{ after.result }}">{{ result_labels[after.result] }}{% if after.result == 'damage' %}: {{ after.regions | length }} area{{ '' if after.regions | length == 1 else 's' }}{% endif %}</span>{% endif %}
+      </div>
+      <div class="comparison-photos">
+        <figure>
+          {% if before %}<a href="/media/inspections/{{ before.photo }}"><img src="/media/inspections/{{ before.photo }}" alt="{{ label }} at pickup" loading="lazy"></a>
+          {% else %}<div class="photo-missing">No pickup photo</div>{% endif %}
+          <figcaption>Before (pickup)</figcaption>
+        </figure>
+        <figure>
+          {% if after %}<a href="/media/inspections/{{ after.annotated or after.photo }}"><img src="/media/inspections/{{ after.annotated or after.photo }}" alt="{{ label }} at return{% if after.regions %}, with {{ after.regions | length }} changed area{{ '' if after.regions | length == 1 else 's' }} marked in red{% endif %}" loading="lazy"></a>
+          {% else %}<div class="photo-missing">{{ 'Not returned yet' if not returned else 'No return photo' }}</div>{% endif %}
+          <figcaption>After (return){% if after and after.regions %}: changes marked in red{% endif %}</figcaption>
+        </figure>
+      </div>
+      {% if after and after.result == 'unaligned' %}<p class="field-hint">These two photos were taken from positions too different to line up, so this angle wasn&rsquo;t compared automatically. Check it by eye.</p>{% endif %}
+    </article>
+    {% endfor %}
+  </div>
+  <p class="field-hint">Photos are compared automatically using computer vision: each return photo is lined up with its pickup photo and any area that changed is marked. It detects changes, not their cause, so marked areas are always reviewed by staff before any charge.</p>
+  {% endif %}
+</section>
+{% endblock %}

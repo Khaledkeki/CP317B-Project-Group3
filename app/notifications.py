@@ -49,7 +49,27 @@ def booking_cancelled(connection, booking, refunded: bool, now: str) -> None:
                 f"Pickup was: {_when(booking['pickup'])}\n\n{refund}", now)
 
 
-KINDS = {"booking_confirmed": "Booking confirmed", "booking_cancelled": "Booking cancelled"}
+def inspection_report(connection, booking, summary: str, now: str) -> None:
+    queue_email(connection, booking["user_id"], booking["id"], "inspection_report",
+                f"Return inspection report: {booking['reference']}",
+                f"Thank you for returning the {booking['vehicle_name']}.\n\n"
+                f"Reference: {booking['reference']}\nReturned: {_when(now)}\n\n"
+                f"Inspection result: {summary}\n\n"
+                "Your pickup and return photos, compared automatically, are in your account under this booking "
+                f"(/reservations/{booking['reference']}/inspection).", now)
+
+
+def damage_confirmed(connection, booking, now: str) -> None:
+    queue_email(connection, booking["user_id"], booking["id"], "damage_confirmed",
+                f"Damage confirmed after return: {booking['reference']}",
+                f"After reviewing the return inspection for your {booking['vehicle_name']}, our staff confirmed "
+                "new damage that was not present at pickup. The marked photos are in your account under this "
+                f"booking (/reservations/{booking['reference']}/inspection). We will contact you about next steps.",
+                now)
+
+
+KINDS = {"booking_confirmed": "Booking confirmed", "booking_cancelled": "Booking cancelled",
+         "inspection_report": "Inspection report", "damage_confirmed": "Damage confirmed"}
 
 
 def list_emails(database: Path, limit: int = 200) -> list:

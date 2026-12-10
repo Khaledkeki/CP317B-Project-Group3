@@ -103,6 +103,19 @@ def save_vehicle(database: Path, values: dict, vehicle_id: int | None = None) ->
         raise VehicleError({"fleet_code": "That fleet ID already exists, including removed vehicles. Use a unique fleet ID."}) from None
 
 
+def set_photo(database: Path, vehicle_id: int, data: bytes) -> str:
+    """Validate, store, and attach a catalog photo; the previous photo file is removed."""
+    from app import damage, media
+    cleaned = damage.normalise_upload(data)
+    name = media.store(database, "vehicles", cleaned)
+    with get_connection(database) as connection:
+        old = connection.execute("SELECT photo FROM vehicles WHERE id = ?", (vehicle_id,)).fetchone()
+        connection.execute("UPDATE vehicles SET photo = ? WHERE id = ?", (name, vehicle_id))
+    if old and old["photo"]:
+        media.remove(database, "vehicles", [old["photo"]])
+    return name
+
+
 def retire_vehicle(database: Path, vehicle_id: int, version: str) -> None:
     if not re.fullmatch(r"[0-9]{1,18}", version):
         raise VehicleError({"form": "Reload the vehicle before removing it."}, 409)

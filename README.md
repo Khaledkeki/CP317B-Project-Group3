@@ -97,6 +97,19 @@ Search and booking use local server time; timezone conversion and daylight-savin
 - The card number and security code are checked (Luhn, expiry, code length) and replaced by a random token; only the token, brand, last four digits, expiry, and cardholder name are stored. No real payment provider is connected.
 - After booking, open **View receipt** from the confirmation page or **Receipt** in My rentals. Cancelling refunds the payment, and the receipt shows the refund.
 
+## Try the automated damage check
+
+Staff photograph each car from four fixed angles (front, driver side, passenger side, rear) when it is picked up and again when it is returned. Each return photo is compared automatically with its pickup photo using computer vision (OpenCV): the photos are lined up, lighting differences are evened out, and any area that changed on the car is boxed in red. Staff then confirm the damage, which sends the car for repair and emails the customer, or dismiss it (for example dirt or a reflection). Customers see the same before-and-after report on their booking.
+
+1. Run `python -m app.dev_seed --reset` so the demo bookings are placed around today.
+2. Sign in as `demo_staff`, open **Daily rentals** (Waterloo), and choose **Record return** on the **Toyota Corolla**. Its pickup photos are already on file.
+3. Upload the four photos in `demo/photos/inspection/return/` (one per angle), enter an odometer reading above 24,310 km, choose a fuel level, and submit.
+4. The report marks a scraped front bumper, a scratch along the doors, and a dent; the passenger side and rear show no new damage. Choose **Confirm damage and send for repair** or **Dismiss**.
+
+A finished example is also seeded: sign in as `demo_customer` and open the past Toyota Corolla booking, then **Inspection photos**. To try your own photos, record a pickup with four photos of any car and a return with photos from similar positions.
+
+The detector finds changes, not damage types, and works best when return photos are taken from roughly the same positions as at pickup; the form shows each pickup photo to help. If two photos can't be lined up, that angle is flagged for staff to check by eye rather than guessed. The demo "after" photos have damage painted on digitally (`demo/make_demo_photos.py`). Car photos come from Wikimedia Commons; see `demo/photos/CREDITS.md`.
+
 ## Try rental history and cancellation
 
 - Sign in as a customer and open **My rentals** at [http://127.0.0.1:8000/account](http://127.0.0.1:8000/account). Bookings are grouped into current, upcoming, past, and cancelled, and completed rentals show when they were returned.
@@ -117,7 +130,7 @@ Every Sprint 2 page needs bookings to show anything useful. From the repository 
 .\.venv\Scripts\python.exe -m app.dev_seed
 ```
 
-On macOS/Linux use `.venv/bin/python` instead. This adds fictitious accounts, eight vehicles, and fourteen bookings to your local database. Sign in with `demo_customer`, `demo_customer2`, `demo_staff`, or `demo_manager`; the password is `demo-pass-123`.
+On macOS/Linux use `.venv/bin/python` instead. This adds fictitious accounts, eight vehicles with photos, fourteen bookings, and demo inspections to your local database. Sign in with `demo_customer`, `demo_customer2`, `demo_staff`, or `demo_manager`; the password is `demo-pass-123`.
 
 Running it again only fills in missing demo payments and recorded pickups. Bookings are placed relative to the day you run it, so add `--reset` to rebuild the demo fleet and bookings for today (demo accounts are kept). It is local demo data only: do not run it against a shared or real database.
 
@@ -142,7 +155,7 @@ An initial staff account was provisioned on this development machine. Its genera
 .\.venv\Scripts\python.exe -m unittest discover -s tests -v
 ```
 
-On macOS/Linux, use `.venv/bin/python` instead. Tests use temporary databases and do not modify your local data. The suite has 15 authentication, 17 fleet, 9 search, 12 reservation, 11 Sprint 2 page, 26 Sprint 2 backend, 9 Sprint 3 page, and 11 final delivery checks (110 total). See the files in `docs/` for technical verification and pending Product Owner review.
+On macOS/Linux, use `.venv/bin/python` instead. Tests use temporary databases and do not modify your local data. The suite has 15 authentication, 17 fleet, 9 search, 12 reservation, 11 Sprint 2 page, 26 Sprint 2 backend, 9 Sprint 3 page, 11 final delivery, 10 damage detection, 13 inspection, and 10 inspection edge-case checks (143 total). See the files in `docs/` for technical verification and pending Product Owner review.
 
 If port 8000 is occupied, use `--port 8001` and open the equivalent URLs on port 8001.
 
@@ -167,6 +180,10 @@ app/
   payments.py            # Card validation and tokenization, payment and refund records
   notifications.py       # Booking and cancellation emails, recorded in the outbox
   pdf.py                 # Dependency-free PDF writer for report exports
+  damage.py              # Computer-vision comparison of pickup and return photos
+  inspections.py         # Pickup/return inspections, damage review, and reports
+  inspection_routes.py   # Inspection pages and private photo serving
+  media.py               # Uploaded photo storage in the ignored data folder
   database.py            # SQLite connections, schema, and column migration
   models.py              # Public user and vehicle models
   dev_seed.py            # Optional local demo data for every Sprint 2 page
@@ -222,6 +239,8 @@ Cancelled bookings release their dates and are excluded from reports. Returns ar
 | UI-04 | Booking confirmation and cancellation emails (recorded outbox) | Implemented |
 | REP-01 / REP-02 | PDF export for both reports; CSV export for revenue | Implemented |
 | ADMIN-02 | Record pickup; automatic vehicle status (rented at pickup, available at return) | Implemented |
+
+| ADMIN-05 | Automated damage detection: pickup/return photos compared with computer vision; vehicle catalog photos | Implemented |
 
 Known limits of the prototype: payments use a simulated tokenizer rather than a real provider, emails are recorded rather than delivered, times use the server's local clock, and data is stored in a local SQLite file.
 

@@ -7,10 +7,10 @@
   <p class="eyebrow">Staff workspace</p>
   <h1 class="page-title" id="page-title">{{ 'Edit vehicle' if vehicle else 'Add a vehicle' }}</h1>
   <p class="intro">All fields are required. Rates are charged per day.</p>
-  {% if errors %}<div class="message error" role="alert">{{ errors.get('form', 'Please correct the fields below and try again.') }}
+  {% if errors %}<div class="message error" role="alert">{{ errors.get('form', 'Please correct the fields below and try again.') }}{% if errors.get('photo') and not errors.get('form') %} Choose the photo again if you still want one.{% endif %}
     {% if errors.get('form') and vehicle %}<a href="/staff/vehicles/{{ vehicle.id }}/edit">Reload saved details</a>{% endif %}
   </div>{% endif %}
-  <form class="account-form" method="post" action="{{ '/staff/vehicles/' ~ vehicle.id ~ '/edit' if vehicle else '/staff/vehicles/new' }}">
+  <form class="account-form" method="post" enctype="multipart/form-data" action="{{ '/staff/vehicles/' ~ vehicle.id ~ '/edit' if vehicle else '/staff/vehicles/new' }}">
     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
     {% if vehicle %}<input type="hidden" name="version" value="{{ values.get('version', vehicle.version) }}">{% endif %}
     <div class="form-grid">
@@ -24,6 +24,13 @@
       {{ select('transmission', 'Transmission', choices.transmission) }}
       {{ select('fuel_type', 'Fuel type', choices.fuel_type) }}
       {{ select('status', 'Operational status', choices.status) }}
+    </div>
+    <div class="form-field photo-field">
+      <label for="photo">Vehicle photo <span class="field-hint">(optional)</span></label>
+      <p class="field-hint" id="photo-hint">Shown to customers in search results. JPEG or PNG, up to 12 MB.{% if vehicle and vehicle.photo %} Choose a new file to replace the current photo.{% endif %}</p>
+      {% if vehicle and vehicle.photo %}<img class="photo-current" src="/media/vehicles/{{ vehicle.photo }}" alt="Current photo of {{ vehicle.name }}">{% endif %}
+      <input id="photo" name="photo" type="file" accept="image/*" aria-describedby="photo-hint{% if errors.get('photo') %} photo-error{% endif %}" {% if errors.get('photo') %}aria-invalid="true"{% endif %}>
+      {% if errors.get('photo') %}<p class="field-error" id="photo-error">{{ errors.photo }}</p>{% endif %}
     </div>
     <div class="vehicle-actions"><button class="button" type="submit">{{ 'Save changes' if vehicle else 'Add vehicle' }}</button><a href="/staff/fleet">Cancel</a></div>
   </form>

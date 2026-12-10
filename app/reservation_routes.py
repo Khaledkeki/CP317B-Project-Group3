@@ -11,9 +11,15 @@ from app import notifications
 from app.payments import TEST_CARD, PaymentError, tokenize_card
 from app.reservations import (ReservationError, booking_phase, create_reservation, get_quote,
                               get_receipt, get_reservation, money)
+from app.fleet import get_vehicle
 from app.search import FILTERS
 
 router = APIRouter(prefix="/reservations")
+
+
+def _photo(request: Request, vehicle_id: int) -> str | None:
+    vehicle = get_vehicle(request.app.state.database_path, vehicle_id)
+    return vehicle.photo if vehicle else None
 
 
 def search_query(params) -> str:
@@ -30,7 +36,8 @@ def review(request: Request, vehicle_id: int = Query(ge=1, le=922337203685477580
         return page(request, "reservation_error.html", message=str(error), search_query=search_params, status_code=409)
     review_url = "/reservations/review?" + urlencode({"vehicle_id": vehicle_id, **dict(request.query_params)})
     return page(request, "reservation_review.html", quote=quote, search_query=search_params,
-                review_url=review_url, request_key=secrets.token_urlsafe(32), test_card=TEST_CARD)
+                review_url=review_url, request_key=secrets.token_urlsafe(32), test_card=TEST_CARD,
+                vehicle_photo=_photo(request, vehicle_id))
 
 
 @router.post("/confirm", include_in_schema=False)
@@ -57,6 +64,7 @@ def confirm(request: Request, vehicle_id: int = Form(..., ge=1, le=9223372036854
                         search_query=search_params, status_code=409)
         return page(request, "reservation_review.html", quote=quote, search_query=search_params,
                     review_url="", request_key=request_key, test_card=TEST_CARD, errors=error.errors,
+                    vehicle_photo=_photo(request, vehicle_id),
                     values={"cardholder": cardholder, "expiry": expiry}, status_code=400)
     try:
         reference = create_reservation(request.app.state.database_path, user.id, vehicle_id, branch,
