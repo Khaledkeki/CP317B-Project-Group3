@@ -175,7 +175,8 @@ class FinalDeliveryTests(unittest.TestCase):
 
     # ---- Pickup and automatic vehicle status ---------------------------------------
     def test_pickup_marks_rented_and_return_marks_available(self):
-        reference = self.insert_booking(at(-1), at(30))
+        # Pickup at the start of today, so the booking is in today's Pickups list at any hour.
+        reference = self.insert_booking(f"{date.today().isoformat()}T00:00", at(30))
         self.as_user(self.staff)
         page = self.client.get("/staff/daily", params={"branch": "Waterloo"})
         self.assertIn("Record pickup", page.text)

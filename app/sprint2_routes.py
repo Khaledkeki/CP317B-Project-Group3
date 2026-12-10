@@ -13,6 +13,7 @@ from fastapi.responses import RedirectResponse, Response
 from app import reports
 from app.accounts import optional_user, page, require_staff, require_user, verify_csrf
 from app.fleet import CHOICES, list_branches
+from app.inspections import inspection_states
 from app.models import User
 from app import notifications
 from app.reservations import (CancellationError, ReturnError, booking_phase, cancel_reservation,
@@ -83,7 +84,9 @@ def daily_rentals(request: Request, branch: str = "", day: str = ""):
     activity = (reports.daily_activity(database, branch, selected_day)
                 if branch and not errors else {"pickups": [], "active": [], "returns": [], "returned": []})
     day_value = selected_day or date.today()
+    states = inspection_states(database, [item["id"] for group in activity.values() for item in group])
     return page(request, "daily_rentals.html", branches=branches, branch=branch, day=day_value,
+                inspection_states=states,
                 day_text=day if errors.get("day") else day_value.isoformat(),
                 previous_day=(day_value - timedelta(days=1)).isoformat(),
                 next_day=(day_value + timedelta(days=1)).isoformat(),

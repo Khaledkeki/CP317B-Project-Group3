@@ -13,6 +13,7 @@ from app.search_routes import router as search_router
 from app.reservation_routes import router as reservation_router
 from app.sprint2_routes import router as sprint2_router
 from app.sprint3_routes import router as sprint3_router
+from app.inspection_routes import router as inspection_router
 from app.database import DATABASE_PATH, PROJECT_DIR, get_connection, initialize_database
 
 
@@ -29,6 +30,7 @@ def create_app(database_path: Path = DATABASE_PATH, signing_key: str | None = No
     application.include_router(router)
     application.include_router(fleet_router)
     application.include_router(search_router)
+    application.include_router(inspection_router)
     application.include_router(sprint3_router)
     application.include_router(sprint2_router)  # before reservation_router so /reservations/{ref}/cancel matches first
     application.include_router(reservation_router)
@@ -36,7 +38,7 @@ def create_app(database_path: Path = DATABASE_PATH, signing_key: str | None = No
     @application.middleware("http")
     async def private_pages(request: Request, call_next):
         response = await call_next(request)
-        if not request.url.path.startswith("/static/"):
+        if not request.url.path.startswith(("/static/", "/media/vehicles/")):
             response.headers["Cache-Control"] = "no-store"
         response.headers["X-Content-Type-Options"] = "nosniff"
         response.headers["X-Frame-Options"] = "DENY"

@@ -27,6 +27,7 @@ class Vehicle:
     status: str
     retired_at: str | None
     version: int
+    photo: str | None = None
 
     @property
     def daily_rate(self) -> str:

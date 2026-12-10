@@ -5,6 +5,7 @@
   <a class="back-link" href="/search?{{ search_query }}">Back to results</a>
   <p class="eyebrow">Almost there</p><h1 class="page-title" id="page-title">Review your reservation</h1>
   <p class="intro">Check the details before confirming your car.</p>
+  {% if vehicle_photo %}<img class="review-photo" src="/media/vehicles/{{ vehicle_photo }}" alt="{{ quote.name }}">{% endif %}
   <dl class="account-details">
     <dt>Vehicle</dt><dd>{{ quote.name }}</dd><dt>Branch</dt><dd>{{ quote.branch }}</dd>
     <dt>Pickup</dt><dd>{{ quote.pickup | replace('T', ' ') }}</dd><dt>Return</dt><dd>{{ quote.return_time | replace('T', ' ') }}</dd>

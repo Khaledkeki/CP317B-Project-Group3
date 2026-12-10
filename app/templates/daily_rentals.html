@@ -16,17 +16,17 @@
           <td data-label="Customer">{{ item.customer_name }}</td>
           <td data-label="Pickup">{{ item.pickup | replace('T', ' ') }}</td>
           <td data-label="Return">{% if item.returned_at %}Returned {{ item.returned_at | replace('T', ' ') }}{% else %}{{ item.return_time | replace('T', ' ') }}{% endif %}</td>
-          <td class="table-action">{% if show_return %}
+          <td class="table-action">
+            {% set state = inspection_states.get(item.id, {}) %}
+            {% if show_return %}
             {% set pickup_due = key == 'pickups' and not item.picked_up_at %}
-            {% if item.picked_up_at %}<span class="field-hint">Picked up {{ item.picked_up_at[11:] }}</span>{% endif %}
-            <form method="post" action="/staff/daily/{{ 'pickup' if pickup_due else 'return' }}">
-              <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-              <input type="hidden" name="reference" value="{{ item.reference }}">
-              <input type="hidden" name="branch" value="{{ branch }}">
-              <input type="hidden" name="day" value="{{ day.isoformat() }}">
-              {% if pickup_due %}<button class="button small" type="submit" aria-label="Record pickup for {{ item.vehicle_name }}, reference {{ item.reference }}">Record pickup</button>
-              {% else %}<button class="button secondary small" type="submit" aria-label="Record return for {{ item.vehicle_name }}, reference {{ item.reference }}">Record return</button>{% endif %}
-            </form>{% endif %}</td>
+            {% if item.picked_up_at %}<span class="field-hint">Picked up {{ item.picked_up_at[11:] }}{% if 'pickup' in state %} &middot; photos on file{% endif %}</span>{% endif %}
+            {% if pickup_due %}<a class="button small" href="/staff/bookings/{{ item.reference }}/pickup" aria-label="Record pickup for {{ item.vehicle_name }}, reference {{ item.reference }}">Record pickup</a>
+            {% else %}<a class="button secondary small" href="/staff/bookings/{{ item.reference }}/return" aria-label="Record return for {{ item.vehicle_name }}, reference {{ item.reference }}">Record return</a>{% endif %}
+            {% elif 'return' in state %}
+            {% set result = state['return'] %}
+            <a class="{{ 'button danger small' if result == 'detected' else 'button secondary small' }}" href="/staff/bookings/{{ item.reference }}/inspection" aria-label="Inspection report for {{ item.vehicle_name }}, reference {{ item.reference }}">{{ 'Review damage' if result == 'detected' else 'Inspection report' }}</a>
+            {% endif %}</td>
         </tr>
       {% endfor %}
       </tbody>

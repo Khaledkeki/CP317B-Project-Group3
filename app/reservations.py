@@ -195,47 +195,69 @@ def cancel_reservation(database: Path, user_id: int, reference: str) -> None:
 
 def record_return(database: Path, reference: str) -> None:
     """Mark a confirmed booking's vehicle as returned now."""
-    now = now_minute()
     with get_connection(database) as connection:
         connection.execute("BEGIN IMMEDIATE")
-        row = connection.execute("SELECT * FROM reservations WHERE reference = ?", (reference,)).fetchone()
-        if row is None or row["status"] != "confirmed":
-            raise ReturnError("That booking can't be returned. Reload the page and try again.")
-        if row["returned_at"]:
-            raise ReturnError("This vehicle's return was already recorded.")
-        if row["pickup"] > now:
-            raise ReturnError("This rental hasn't started yet, so there is nothing to return.")
-        updated = connection.execute(
-            "UPDATE reservations SET returned_at = ?, picked_up_at = COALESCE(picked_up_at, pickup) "
-            "WHERE id = ? AND returned_at IS NULL", (now, row["id"]))
-        if updated.rowcount != 1:
-            raise ReturnError("This vehicle's return was already recorded.")
-        # Automatic status: a car that went out on this booking is available again.
-        connection.execute("UPDATE vehicles SET status = 'available', version = version + 1 "
-                           "WHERE id = ? AND status = 'rented'", (row["vehicle_id"],))
+        record_return_on(connection, reference, now_minute())
+
+
+def check_return(connection, reference: str, now: str):
+    """The booking row if a return can be recorded now; otherwise ReturnError."""
+    row = connection.execute("SELECT * FROM reservations WHERE reference = ?", (reference,)).fetchone()
+    if row is None or row["status"] != "confirmed":
+        raise ReturnError("That booking can't be returned. Reload the page and try again.")
+    if row["returned_at"]:
+        raise ReturnError("This vehicle's return was already recorded.")
+    if row["pickup"] > now:
+        raise ReturnError("This rental hasn't started yet, so there is nothing to return.")
+    return row
+
+
+def record_return_on(connection, reference: str, now: str):
+    """Record a return inside the caller's transaction. Returns the booking row."""
+    row = check_return(connection, reference, now)
+    updated = connection.execute(
+        "UPDATE reservations SET returned_at = ?, picked_up_at = COALESCE(picked_up_at, pickup) "
+        "WHERE id = ? AND returned_at IS NULL", (now, row["id"]))
+    if updated.rowcount != 1:
+        raise ReturnError("This vehicle's return was already recorded.")
+    # Automatic status: a car that went out on this booking is available again.
+    connection.execute("UPDATE vehicles SET status = 'available', version = version + 1 "
+                       "WHERE id = ? AND status = 'rented'", (row["vehicle_id"],))
+    return row
 
 
 def record_pickup(database: Path, reference: str) -> None:
     """Hand the car to the customer: record the pickup and mark the vehicle rented."""
-    now = now_minute()
     with get_connection(database) as connection:
         connection.execute("BEGIN IMMEDIATE")
-        row = connection.execute("SELECT * FROM reservations WHERE reference = ?", (reference,)).fetchone()
-        if row is None or row["status"] != "confirmed":
-            raise ReturnError("That booking can't be picked up. Reload the page and try again.")
-        if row["picked_up_at"] or row["returned_at"]:
-            raise ReturnError("This pickup was already recorded.")
-        if row["pickup"][:10] > now[:10]:
-            raise ReturnError("This booking's pickup day hasn't arrived yet.")
-        if row["return_time"] <= now:
-            raise ReturnError("This booking's rental period has already ended.")
-        vehicle = connection.execute("SELECT status FROM vehicles WHERE id = ?", (row["vehicle_id"],)).fetchone()
-        if vehicle["status"] == "under_repair":
-            raise ReturnError("This vehicle is marked under repair. Update it in the fleet before handing it over.")
-        connection.execute("UPDATE reservations SET picked_up_at = ? WHERE id = ? AND picked_up_at IS NULL",
-                           (now, row["id"]))
-        connection.execute("UPDATE vehicles SET status = 'rented', version = version + 1 WHERE id = ?",
-                           (row["vehicle_id"],))
+        record_pickup_on(connection, reference, now_minute())
+
+
+def check_pickup(connection, reference: str, now: str):
+    """The booking row if a pickup can be recorded now; otherwise ReturnError."""
+    row = connection.execute("SELECT * FROM reservations WHERE reference = ?", (reference,)).fetchone()
+    if row is None or row["status"] != "confirmed":
+        raise ReturnError("That booking can't be picked up. Reload the page and try again.")
+    if row["picked_up_at"] or row["returned_at"]:
+        raise ReturnError("This pickup was already recorded.")
+    if row["pickup"][:10] > now[:10]:
+        raise ReturnError("This booking's pickup day hasn't arrived yet.")
+    if row["return_time"] <= now:
+        raise ReturnError("This booking's rental period has already ended.")
+    vehicle = connection.execute("SELECT status FROM vehicles WHERE id = ?", (row["vehicle_id"],)).fetchone()
+    if vehicle["status"] == "under_repair":
+        raise ReturnError("This vehicle is marked under repair. Update it in the fleet before handing it over.")
+    return row
+
+
+def record_pickup_on(connection, reference: str, now: str):
+    """Record a pickup inside the caller's transaction. Returns the booking row."""
+    row = check_pickup(connection, reference, now)
+    connection.execute("UPDATE reservations SET picked_up_at = ? WHERE id = ? AND picked_up_at IS NULL",
+                       (now, row["id"]))
+    connection.execute("UPDATE vehicles SET status = 'rented', version = version + 1 WHERE id = ?",
+                       (row["vehicle_id"],))
+    return row
 
 
 def get_receipt(database: Path, user_id: int, reference: str):

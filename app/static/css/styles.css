@@ -215,3 +215,47 @@ h3 { margin: 1rem 0 .5rem; font-size: 1.1rem; }
   .account-panel { margin: 0; max-width: none; }
   .receipt-card { border: 0; padding: 0; }
 }
+
+/* ---- Vehicle photos and damage inspections ---- */
+.vehicle-photo { margin: -1.5rem -1.5rem 1rem; aspect-ratio: 16 / 9; overflow: hidden; border-radius: .9rem .9rem 0 0; background: #eef1ec; display: grid; place-items: center; }
+.vehicle-photo img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.photo-placeholder { color: var(--muted); font-size: .85rem; }
+.review-photo { display: block; width: 100%; max-height: 18rem; object-fit: cover; border-radius: .75rem; margin-bottom: 1.25rem; }
+.photo-current { display: block; max-width: 16rem; border-radius: .5rem; margin-bottom: .5rem; }
+.photo-field { margin-top: 1.25rem; }
+.inspection-panel { max-width: 60rem; margin-inline: auto; }
+.inspection-meta { padding: 1rem 1.25rem; border: 1px solid var(--line); border-radius: .75rem; background: white; }
+.angle-grid { border: 0; padding: 0; margin: 1.5rem 0 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; min-width: 0; }
+.angle-grid legend { font-weight: 650; margin-bottom: .75rem; padding: 0; }
+.angle-card { padding: 1rem 1.25rem; border: 1px solid var(--line); border-radius: .9rem; background: white; min-width: 0; }
+.angle-card.has-error { border-color: #9d2626; }
+.angle-head { display: flex; align-items: center; gap: .6rem; }
+.angle-head label { font-weight: 650; }
+.angle-number { display: grid; place-items: center; width: 1.7rem; height: 1.7rem; border-radius: 50%; background: var(--accent); color: white; font-size: .85rem; font-weight: 700; }
+.angle-reference, .angle-preview { margin: .5rem 0; }
+.angle-reference img, .angle-preview img { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border-radius: .5rem; display: block; }
+.angle-reference figcaption { font-size: .8rem; color: var(--muted); margin-top: .25rem; }
+.file-input { width: 100%; font: inherit; font-size: .9rem; padding: .5rem; border: 1px dashed #83958b; border-radius: .5rem; background: #fbfcf9; }
+.inspection-details { margin-top: 1.25rem; }
+.verdict { padding: 1.25rem 1.5rem; border: 1px solid var(--line); border-left: 6px solid #9aa69f; border-radius: .9rem; background: white; margin: 1.25rem 0; }
+.verdict-title { font-size: 1.25rem; font-weight: 650; margin: 0 0 .35rem; }
+.verdict-text { margin: 0; color: var(--muted); }
+.verdict-clear, .verdict-dismissed { border-left-color: var(--accent); }
+.verdict-detected { border-left-color: #b4232a; background: #fff8f8; }
+.verdict-confirmed { border-left-color: #7a1d1d; }
+.verdict .vehicle-actions { margin-top: 1rem; }
+.comparison-list { display: grid; gap: 1.25rem; }
+.comparison { padding: 1rem 1.25rem 1.25rem; border: 1px solid var(--line); border-radius: .9rem; background: white; }
+.comparison-head { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .5rem; }
+.comparison-head h3 { margin: 0; }
+.comparison-photos { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; margin-top: .75rem; }
+.comparison-photos figure { margin: 0; min-width: 0; }
+.comparison-photos img { width: 100%; border-radius: .5rem; display: block; }
+.comparison-photos figcaption { font-size: .85rem; color: var(--muted); margin-top: .3rem; }
+.photo-missing { display: grid; place-items: center; aspect-ratio: 16 / 9; border: 1px dashed #b8c6bc; border-radius: .5rem; color: var(--muted); font-size: .9rem; }
+.phase-badge.result-clear { color: #1b513f; border-color: #8fb7a4; background: #e4f1ea; }
+.phase-badge.result-damage { color: #7c2121; border-color: #d8a9a9; background: #fbeeee; }
+.phase-badge.result-unaligned, .phase-badge.result-not_compared { color: #6b4a12; border-color: #dcc48f; background: #fbf4e4; }
+@media (max-width: 700px) {
+  .angle-grid, .comparison-photos { grid-template-columns: 1fr; }
+}

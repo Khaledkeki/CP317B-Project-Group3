@@ -48,6 +48,7 @@
       <h2>{{ vehicles | length }} car{{ '' if vehicles | length == 1 else 's' }} found</h2>
       {% if vehicles %}<div class="vehicle-grid">
       {% for vehicle in vehicles %}<article class="vehicle-card">
+        <div class="vehicle-photo">{% if vehicle.photo %}<img src="/media/vehicles/{{ vehicle.photo }}" alt="{{ vehicle.name }}" loading="lazy">{% else %}<span class="photo-placeholder" aria-hidden="true">No photo</span>{% endif %}</div>
         <div class="vehicle-heading"><span class="eyebrow">{{ choices.category[vehicle.category] }}</span><span class="status-badge">Available</span></div>
         <h3>{{ vehicle.name }}</h3><p class="vehicle-rate">${{ vehicle.daily_rate }} <span>per day</span></p>
         <dl class="vehicle-details"><dt>Branch</dt><dd>{{ vehicle.branch }}</dd><dt>Type</dt><dd>{{ choices.vehicle_type[vehicle.vehicle_type] }}</dd>

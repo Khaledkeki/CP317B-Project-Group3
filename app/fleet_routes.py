@@ -1,10 +1,10 @@
 """Staff-only fleet pages. Every read and write uses server-side authorization."""
 
-from fastapi import APIRouter, Depends, Form, HTTPException, Path, Request
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Path, Request, UploadFile
 from fastapi.responses import RedirectResponse
 
 from app.accounts import page, require_staff, verify_csrf
-from app import fleet
+from app import damage, fleet, media
 
 router = APIRouter(prefix="/staff", dependencies=[Depends(require_staff)])
 
@@ -13,8 +13,17 @@ def vehicle_form(fleet_code: str = Form(""), name: str = Form(""), branch: str =
                  vehicle_type: str = Form(""), category: str = Form(""), seats: str = Form(""),
                  transmission: str = Form(""), fuel_type: str = Form(""),
                  daily_rate: str = Form(""), status: str = Form(""),
-                 version: str = Form(""), csrf_token: str = Form("")) -> dict:
+                 version: str = Form(""), csrf_token: str = Form(""),
+                 photo: UploadFile | None = File(None)) -> dict:
     return locals()
+
+
+def photo_bytes(values: dict) -> bytes:
+    """The uploaded photo, validated before anything is saved; empty if none was chosen."""
+    data = media.read_upload(values.pop("photo", None))
+    if data:
+        damage.decode(data)
+    return data
 
 
 def existing_vehicle(request: Request, vehicle_id: int):
@@ -42,7 +51,13 @@ def new_vehicle(request: Request):
 def create_vehicle(request: Request, values: dict = Depends(vehicle_form)):
     verify_csrf(request, values["csrf_token"])
     try:
-        fleet.save_vehicle(request.app.state.database_path, values)
+        photo = photo_bytes(values)
+        saved = fleet.save_vehicle(request.app.state.database_path, values)
+        if photo:
+            fleet.set_photo(request.app.state.database_path, saved.id, photo)
+    except (media.UploadTooLarge, damage.ImageError) as error:
+        return page(request, "vehicle_form.html", vehicle=None, choices=fleet.CHOICES,
+                    values=values, errors={"photo": str(error)}, status_code=400)
     except fleet.VehicleError as error:
         return page(request, "vehicle_form.html", vehicle=None, choices=fleet.CHOICES,
                     values=values, errors=error.errors, status_code=error.status_code)
@@ -63,7 +78,13 @@ def update_vehicle(request: Request, values: dict = Depends(vehicle_form),
     verify_csrf(request, values["csrf_token"])
     vehicle = existing_vehicle(request, vehicle_id)
     try:
+        photo = photo_bytes(values)
         fleet.save_vehicle(request.app.state.database_path, values, vehicle_id)
+        if photo:
+            fleet.set_photo(request.app.state.database_path, vehicle_id, photo)
+    except (media.UploadTooLarge, damage.ImageError) as error:
+        return page(request, "vehicle_form.html", vehicle=vehicle, choices=fleet.CHOICES,
+                    values=values, errors={"photo": str(error)}, status_code=400)
     except fleet.VehicleError as error:
         return page(request, "vehicle_form.html", vehicle=vehicle, choices=fleet.CHOICES,
                     values=values, errors=error.errors, status_code=error.status_code)

@@ -105,6 +105,31 @@ def initialize_database(database_path: Path = DATABASE_PATH) -> None:
                 created_at TEXT NOT NULL
             );
             CREATE INDEX IF NOT EXISTS emails_recent ON emails(created_at);
+            CREATE TABLE IF NOT EXISTS inspections (
+                id INTEGER PRIMARY KEY,
+                reservation_id INTEGER NOT NULL REFERENCES reservations(id),
+                stage TEXT NOT NULL CHECK (stage IN ('pickup', 'return')),
+                mileage INTEGER NOT NULL CHECK (mileage BETWEEN 0 AND 2000000),
+                fuel_eighths INTEGER NOT NULL CHECK (fuel_eighths BETWEEN 0 AND 8),
+                inspected_by INTEGER NOT NULL REFERENCES users(id),
+                created_at TEXT NOT NULL,
+                damage_status TEXT CHECK (damage_status IN
+                    ('clear', 'detected', 'confirmed', 'dismissed', 'not_compared')),
+                reviewed_by INTEGER REFERENCES users(id),
+                reviewed_at TEXT,
+                UNIQUE (reservation_id, stage)
+            );
+            CREATE TABLE IF NOT EXISTS inspection_photos (
+                id INTEGER PRIMARY KEY,
+                inspection_id INTEGER NOT NULL REFERENCES inspections(id),
+                angle TEXT NOT NULL CHECK (angle IN ('front', 'driver_side', 'passenger_side', 'rear')),
+                photo TEXT NOT NULL,
+                annotated TEXT,
+                result TEXT CHECK (result IN ('clear', 'damage', 'unaligned', 'not_compared')),
+                similarity REAL,
+                regions TEXT NOT NULL DEFAULT '[]',
+                UNIQUE (inspection_id, angle)
+            );
         """)
         # Serialize the check-and-alter so two workers starting on an older
         # database cannot both try to add the same column.
@@ -113,3 +138,5 @@ def initialize_database(database_path: Path = DATABASE_PATH) -> None:
         for column in ("returned_at", "picked_up_at"):
             if column not in columns:
                 connection.execute(f"ALTER TABLE reservations ADD COLUMN {column} TEXT")
+        if "photo" not in {row["name"] for row in connection.execute("PRAGMA table_info(vehicles)")}:
+            connection.execute("ALTER TABLE vehicles ADD COLUMN photo TEXT")

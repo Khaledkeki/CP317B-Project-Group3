@@ -22,6 +22,7 @@
   <div class="vehicle-actions">
     <a class="button" href="/account">My rentals</a>
     <a class="button secondary" href="/reservations/{{ booking.reference }}/receipt">View receipt</a>
+    {% if booking.picked_up_at %}<a class="button secondary" href="/reservations/{{ booking.reference }}/inspection">Inspection photos</a>{% endif %}
     {% if info.can_cancel %}<a class="danger-link" href="/reservations/{{ booking.reference }}/cancel">Cancel reservation</a>{% endif %}
     <a href="/search">Find another car</a>
   </div>
