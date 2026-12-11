@@ -220,7 +220,6 @@ def record_return_on(connection, reference: str, now: str):
         "WHERE id = ? AND returned_at IS NULL", (now, row["id"]))
     if updated.rowcount != 1:
         raise ReturnError("This vehicle's return was already recorded.")
-    # Automatic status: a car that went out on this booking is available again.
     connection.execute("UPDATE vehicles SET status = 'available', version = version + 1 "
                        "WHERE id = ? AND status = 'rented'", (row["vehicle_id"],))
     return row

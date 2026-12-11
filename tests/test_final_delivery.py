@@ -80,7 +80,6 @@ class FinalDeliveryTests(unittest.TestCase):
         with get_connection(self.database) as connection:
             return connection.execute(sql, args).fetchone()
 
-    # ---- Payment and receipts ------------------------------------------------------
     def test_booking_takes_a_tokenized_payment_and_never_stores_the_card_number(self):
         self.as_user(self.customer)
         review = self.client.get("/reservations/review", params=self.trip).text
@@ -141,7 +140,6 @@ class FinalDeliveryTests(unittest.TestCase):
         self.as_user(self.other)
         self.assertEqual(self.client.get(f"/reservations/{reference}/receipt").status_code, 404)
 
-    # ---- Email outbox --------------------------------------------------------------
     def test_booking_and_cancellation_emails_are_recorded_and_shown(self):
         self.as_user(self.customer)
         location = self.book_through_pages().headers["location"]
@@ -163,7 +161,6 @@ class FinalDeliveryTests(unittest.TestCase):
         self.assertIn("has been cancelled", detail.text)
         self.assertEqual(self.client.get("/staff/emails/999").status_code, 404)
 
-    # ---- 24-hour rule enforced on the server ---------------------------------------
     def test_backend_refuses_cancellation_inside_24_hours(self):
         soon = self.insert_booking(at(5), at(30))
         with self.assertRaisesRegex(reservations.CancellationError, "24 hours before pickup"):
@@ -173,7 +170,6 @@ class FinalDeliveryTests(unittest.TestCase):
         reservations.cancel_reservation(self.database, self.customer.id, later)
         self.assertEqual(self.one("SELECT status FROM reservations WHERE reference = ?", later)["status"], "cancelled")
 
-    # ---- Pickup and automatic vehicle status ---------------------------------------
     def test_pickup_marks_rented_and_return_marks_available(self):
         # Pickup at the start of today, so the booking is in today's Pickups list at any hour.
         reference = self.insert_booking(f"{date.today().isoformat()}T00:00", at(30))
@@ -214,7 +210,6 @@ class FinalDeliveryTests(unittest.TestCase):
         self.as_user(self.customer)
         self.assertEqual(self.client.post("/staff/daily/pickup", data={"reference": today}).status_code, 403)
 
-    # ---- Report exports ------------------------------------------------------------
     def test_pdf_and_csv_exports_are_manager_only_and_well_formed(self):
         self.insert_booking(at(-100), at(-80))
         self.as_user(self.manager)

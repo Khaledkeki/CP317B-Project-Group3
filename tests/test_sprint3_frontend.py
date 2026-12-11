@@ -64,7 +64,6 @@ class Sprint3PageTests(unittest.TestCase):
             for repeat in range(index):
                 self.book(car, at(-150 + repeat), at(-140 + repeat))
 
-    # ---- REP-01: top 5 and CSV export ---------------------------------------------
     def test_utilization_defaults_to_top_five_with_totals_from_all_rows(self):
         self.seed_rankings()
         self.as_user(self.manager)
@@ -99,7 +98,6 @@ class Sprint3PageTests(unittest.TestCase):
         bad = self.client.get("/manager/reports/utilization.csv", params={"start": "2026-12-01", "end": "2026-01-01"})
         self.assertEqual(bad.status_code, 400)
 
-    # ---- REP-02: revenue summary --------------------------------------------------
     def test_revenue_daily_totals_exclude_cancelled_and_fill_empty_days(self):
         today = date.today()
         three_days_ago = (today - timedelta(days=3)).isoformat()
@@ -137,7 +135,6 @@ class Sprint3PageTests(unittest.TestCase):
         self.assertIn("Choose daily or monthly totals.", bad.text)
         self.assertEqual(self.client.get("/manager/reports/revenue", params={"branch": "Nowhere"}).status_code, 400)
 
-    # ---- UI-04: 24-hour cancellation rule -----------------------------------------
     def test_bookings_inside_24_hours_cannot_be_cancelled(self):
         soon = self.book(self.cars[0], at(10), at(40))
         self.as_user(self.customer)

@@ -66,8 +66,6 @@ def utilization_report(database: Path, branch: str, start: date, end: date, grou
     return [dict(row) for row in rows]
 
 
-# ---- REP-01: CSV export ----------------------------------------------------------
-
 def utilization_csv(rows: list[dict], group_label: str, branch: str, start: str, end: str) -> str:
     """REP-01 backlog: report available in CSV format for executive review.
 
@@ -90,8 +88,6 @@ def _safe_cell(value: str) -> str:
     # Stop spreadsheet apps treating vehicle names as formulas.
     return "'" + value if value[:1] in ("=", "+", "-", "@") else value
 
-
-# ---- REP-02: revenue summary -----------------------------------------------------
 
 REVENUE_GRANULARITY = {"daily": "Daily", "monthly": "Monthly"}
 

@@ -57,7 +57,6 @@ class Sprint2PageTests(unittest.TestCase):
     def csrf(self, html):
         return re.search(r'name="csrf_token" value="([^"]+)"', html).group(1)
 
-    # ---- UI-03 rental history ----------------------------------------------------
     def test_history_groups_current_upcoming_past_and_cancelled(self):
         current = self.book(self.customer, self.car, at(-5), at(20))
         upcoming = self.book(self.customer, self.suv, at(72), at(96))
@@ -89,7 +88,6 @@ class Sprint2PageTests(unittest.TestCase):
         self.assertIn(f"/reservations/{upcoming}/cancel", html)
         self.assertNotIn(f"/reservations/{current}/cancel", html)
 
-    # ---- UI-04 cancellation ------------------------------------------------------
     def test_cancel_requires_confirmation_then_releases_dates(self):
         reference = self.book(self.customer, self.car, at(72), at(96))
         self.as_user(self.customer)
@@ -131,7 +129,6 @@ class Sprint2PageTests(unittest.TestCase):
         own = self.book(self.customer, self.car, at(150), at(170))
         self.assertEqual(self.client.post(f"/reservations/{own}/cancel", data={"csrf_token": "wrong"}).status_code, 403)
 
-    # ---- ADMIN-02 daily rental monitoring -----------------------------------------
     def test_daily_page_groups_pickups_active_and_returns(self):
         today = date.today().isoformat()
         pickup = self.book(self.customer, self.car, f"{today}T23:58", at(48))
@@ -161,7 +158,6 @@ class Sprint2PageTests(unittest.TestCase):
         self.assertEqual(self.client.get("/staff/daily", params={"day": "not-a-date"}).status_code, 400)
         self.assertEqual(self.client.get("/staff/daily", params={"branch": "Nowhere"}).status_code, 400)
 
-    # ---- REP-01 utilization report ------------------------------------------------
     def test_report_ranks_vehicles_and_excludes_cancelled(self):
         for _ in range(2):
             self.book(self.customer, self.suv, at(-100), at(-80))
