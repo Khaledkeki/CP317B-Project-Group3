@@ -69,7 +69,6 @@ class InspectionTests(unittest.TestCase):
         response = self.submit("pickup", photo_files("pickup"))
         self.assertEqual(response.status_code, 303, response.text[:300])
 
-    # ---- Pickup -----------------------------------------------------------------------------
     def test_pickup_requires_all_four_photos_and_details(self):
         self.as_user(self.staff)
         form = self.client.get(f"/staff/bookings/{self.reference}/pickup").text
@@ -103,7 +102,6 @@ class InspectionTests(unittest.TestCase):
         self.assertEqual(response.status_code, 400)
         self.assertIn("isn&#39;t a usable photo", response.text)
 
-    # ---- Return and automated comparison ------------------------------------------------------
     def test_return_compares_photos_and_marks_new_damage(self):
         self.pick_up()
         response = self.submit("return", photo_files("return"), mileage="24712", fuel="5")
@@ -145,7 +143,6 @@ class InspectionTests(unittest.TestCase):
         self.assertEqual(self.submit("return", photo_files("return")).status_code, 303)
         self.assertEqual(self.one("SELECT damage_status FROM inspections WHERE stage = 'return'")[0], "not_compared")
 
-    # ---- Staff review --------------------------------------------------------------------------
     def test_confirming_damage_sends_the_car_to_repair_and_emails_the_customer(self):
         self.pick_up()
         self.submit("return", photo_files("return"), mileage="24712")
@@ -170,12 +167,11 @@ class InspectionTests(unittest.TestCase):
         self.assertEqual(fleet.get_vehicle(self.database, self.car.id).status, "available")
         self.assertEqual(self.one("SELECT damage_status FROM inspections WHERE stage = 'return'")[0], "dismissed")
 
-    # ---- Privacy and access ---------------------------------------------------------------------
     def test_customer_sees_own_report_and_photos_but_no_one_else_does(self):
         self.pick_up()
         self.submit("return", photo_files("return"), mileage="24712")
         name = self.one("SELECT annotated FROM inspection_photos WHERE annotated IS NOT NULL")["annotated"]
-        self.assertEqual(self.client.get(f"/media/inspections/{name}").status_code, 200)  # staff
+        self.assertEqual(self.client.get(f"/media/inspections/{name}").status_code, 200)
         self.as_user(self.customer)
         report = self.client.get(f"/reservations/{self.reference}/inspection")
         self.assertEqual(report.status_code, 200)
@@ -196,7 +192,6 @@ class InspectionTests(unittest.TestCase):
         self.assertEqual(self.client.post(f"/staff/bookings/{self.reference}/pickup",
                                           files=photo_files("pickup")).status_code, 403)
 
-    # ---- Vehicle photos -------------------------------------------------------------------------
     def test_staff_can_add_a_vehicle_photo_shown_in_fleet_and_search(self):
         self.as_user(self.staff)
         token = self.csrf(self.client.get("/staff/vehicles/new").text)

@@ -11,7 +11,7 @@ from pathlib import Path
 
 from app import damage, media, notifications
 from app.database import get_connection
-from app.reservations import ReturnError, check_pickup, check_return, now_minute, record_pickup_on, record_return_on
+from app.reservations import check_pickup, check_return, now_minute, record_pickup_on, record_return_on
 
 ANGLES = {"front": "Front", "driver_side": "Driver side", "passenger_side": "Passenger side", "rear": "Rear"}
 ANGLE_HINTS = {

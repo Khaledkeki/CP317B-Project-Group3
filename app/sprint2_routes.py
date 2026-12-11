@@ -28,8 +28,6 @@ def require_manager(user: User = Depends(require_user)) -> User:
     return user
 
 
-# ---- UI-04: cancel a future reservation -------------------------------------------
-
 def _customer_booking(request: Request, reference: str):
     user = optional_user(request)
     if user is None:
@@ -62,8 +60,6 @@ def cancel_submit(request: Request, reference: str = Path(max_length=30), csrf_t
                     format_money=money, errors={"form": str(error)}, status_code=409)
     return RedirectResponse(f"/account?cancelled={reference}#cancelled", status_code=303)
 
-
-# ---- ADMIN-02: daily rental monitoring --------------------------------------------
 
 def _parse_day(value: str) -> date | None:
     try:
@@ -134,8 +130,6 @@ def daily_return(request: Request, reference: str = Form("", max_length=30), bra
         query["returned"] = reference
     return RedirectResponse("/staff/daily?" + urlencode(query) + "#returned", status_code=303)
 
-
-# ---- REP-01: vehicle utilization and customer preferences ---------------------------
 
 def report_filters(request: Request, branch: str, start: str, end: str):
     """Shared validation for the manager report filters (branch, start, end)."""

@@ -133,7 +133,7 @@ class FleetTests(unittest.TestCase):
 
     def test_removal_requires_confirmation_and_retains_linked_records(self):
         vehicle = self.add_vehicle()
-        # A test-only reference simulates future reservation links without implementing bookings.
+        # A test-only table simulates a reservation that references the vehicle.
         with get_connection(self.database) as connection:
             connection.executescript("CREATE TABLE historical_reference (vehicle_id INTEGER REFERENCES vehicles(id));")
             connection.execute("INSERT INTO historical_reference VALUES (?)", (vehicle.id,))

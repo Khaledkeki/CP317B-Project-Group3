@@ -99,7 +99,7 @@ class InspectionEdgeCaseTests(unittest.TestCase):
         form = self.client.get(f"/staff/bookings/{future}/pickup")
         self.assertEqual(form.status_code, 409)
         self.assertIn("pickup day hasn&#39;t arrived", form.text)
-        self.assertNotIn('type="file"', form.text)  # no form to fill in
+        self.assertNotIn('type="file"', form.text)
         token = re.search(r'name="csrf_token" value="([^"]+)"', form.text).group(1)
         response = self.post(future, "pickup", photo_bytes("pickup"), token=token)
         self.assertEqual(response.status_code, 409)

@@ -95,7 +95,6 @@ class Sprint2BackendTests(unittest.TestCase):
     def csrf(self, html):
         return re.search(r'name="csrf_token" value="([^"]+)"', html).group(1)
 
-    # ---- returns persist ---------------------------------------------------------
     def test_recorded_return_survives_a_new_app_instance(self):
         reference = self.book(self.customer, self.car, at(-3), at(20))
         reservations.record_return(self.database, reference)
@@ -127,7 +126,6 @@ class Sprint2BackendTests(unittest.TestCase):
             self.assertIsNone(connection.execute(
                 "SELECT returned_at FROM reservations WHERE reference = ?", (future,)).fetchone()["returned_at"])
 
-    # ---- cancellation ------------------------------------------------------------
     def test_cancel_and_rebook_never_leave_two_confirmed_bookings(self):
         pickup, return_time = at(72), at(96)
         reference = self.book(self.customer, self.car, pickup, return_time)
@@ -214,7 +212,6 @@ class Sprint2BackendTests(unittest.TestCase):
         self.assertEqual(row["status"], "confirmed")
         self.assertIsNotNone(row["returned_at"])
 
-    # ---- daily grouping ----------------------------------------------------------
     def test_same_day_rental_is_a_pickup_then_a_return(self):
         today = date.today()
         reference = self.book(self.customer, self.car, f"{today.isoformat()}T00:00", f"{today.isoformat()}T23:59")
@@ -239,7 +236,6 @@ class Sprint2BackendTests(unittest.TestCase):
         listed = {key for key, refs in self.groups_for(date.today()).items() if reference in refs}
         self.assertEqual(listed, {"returned"})
 
-    # ---- utilization -------------------------------------------------------------
     def test_report_excludes_cancelled_and_includes_returned(self):
         for _ in range(2):
             self.book(self.customer, self.suv, at(-100), at(-80))
@@ -262,7 +258,6 @@ class Sprint2BackendTests(unittest.TestCase):
         self.assertEqual(sum(row["rentals"] for row in by_type), 2)
         self.assertEqual(sum(row["rentals"] for row in by_category), 2)
 
-    # ---- pages -------------------------------------------------------------------
     def test_returned_booking_shows_as_completed_without_cancel_link(self):
         reference = self.book(self.customer, self.car, at(-3), at(72))
         reservations.record_return(self.database, reference)
@@ -323,7 +318,6 @@ class Sprint2BackendTests(unittest.TestCase):
         self.as_user(self.customer)
         self.assertEqual(self.client.get("/manager/reports/utilization").status_code, 403)
 
-    # ---- lifecycle boundaries ----------------------------------------------------
     def test_phase_boundaries_are_inclusive_at_the_edges(self):
         now = "2026-11-15T12:00"
 
@@ -341,7 +335,6 @@ class Sprint2BackendTests(unittest.TestCase):
         self.assertEqual(reservations.phase(
             row(pickup="2026-12-31T23:59", return_time="2027-01-01T00:00"), "2027-01-01T00:00"), "past")
 
-    # ---- reporting boundaries ----------------------------------------------------
     def test_report_includes_retired_vehicles_and_ignores_branch_case(self):
         self.book(self.customer, self.car, at(-100), at(-80))
         fleet.retire_vehicle(self.database, self.car.id, str(self.car.version))
@@ -359,7 +352,6 @@ class Sprint2BackendTests(unittest.TestCase):
         self.assertEqual(over_limit.status_code, 400)
         self.assertIn("one year or less", over_limit.text)
 
-    # ---- untrusted content and request origin --------------------------------------
     def test_vehicle_text_is_escaped_on_every_sprint2_page(self):
         evil = fleet.save_vehicle(self.database, {
             "fleet_code": "CAR-XSS", "name": "<script>alert('x')</script>", "branch": "Waterloo",
@@ -425,7 +417,6 @@ class Sprint2BackendTests(unittest.TestCase):
             columns = [row["name"] for row in connection.execute("PRAGMA table_info(reservations)")]
         self.assertEqual(columns.count("returned_at"), 1)
 
-    # ---- migration ---------------------------------------------------------------
     def test_legacy_database_gains_the_column_without_data_loss(self):
         legacy = Path(self.temp.name) / "legacy.db"
         connection = sqlite3.connect(legacy)
